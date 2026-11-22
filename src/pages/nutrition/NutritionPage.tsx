@@ -44,7 +44,7 @@ export default function NutritionPage() {
   return (
     <div>
       <PageHeader
-        meta={`第 3 周 · ${nutritionMeta.dietLabel}`}
+        meta={`第 3 周 · 均衡饮食`}
         title="今日饮食"
         description={nutritionMeta.note}
       />

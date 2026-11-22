@@ -120,7 +120,7 @@ export default function CoachPage() {
 
           <div
             role="log"
-            className="max-h-[40vh] min-h-[280px] flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:max-h-[52vh] sm:px-5"
+            className="max-h-[38vh] min-h-[260px] flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:max-h-[52vh] sm:px-5"
             aria-live="polite"
             aria-relevant="additions"
             aria-busy={thinking}
@@ -222,7 +222,7 @@ export default function CoachPage() {
                     send(input);
                   }
                 }}
-                placeholder="输入问题，例如「这周蛋白质总是不够」…"
+                placeholder="例如：这周蛋白质不够…"
                 className="max-h-32 min-h-11 flex-1 resize-none rounded-tight border border-line-strong bg-surface px-3 py-2.5 text-[13px] text-ink placeholder:text-muted/70 focus:border-signal"
               />
               <button
