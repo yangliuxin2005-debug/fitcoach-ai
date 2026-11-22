@@ -1,0 +1,25 @@
+import type { UserProfileMock } from './types';
+
+export const profile: UserProfileMock = {
+  name: '林岸',
+  initials: '林',
+  age: 28,
+  sex: 'male',
+  heightCm: 178,
+  weightKg: 72.4,
+  bodyFatPct: 15.8,
+  goal: 'muscle_gain',
+  goalLabel: '增肌',
+  level: 'intermediate',
+  levelLabel: '进阶 · 训练 3 年',
+  daysPerWeek: 4,
+  minutesPerSession: 60,
+  startedWeeks: 3,
+  activityLabel: '中等活跃 · 每周 4 练',
+  equipment: ['杠铃', '哑铃', '可调哑铃凳', '引体向上架', '绳索/龙门架', '跑步机'],
+  dietLabel: '无特殊限制',
+  allergies: [],
+  dislikes: ['香菜'],
+  injuries: [],
+  weeklyWeightChangeKg: 0.18,
+};

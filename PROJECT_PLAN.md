@@ -966,3 +966,53 @@ Phase 3/4 只替换实现，页面与 hooks 不改。这样避免「先写死 lo
 ---
 
 *本文件为 Phase 0 唯一交付物之一，另一份为 `TASKS.md`。确认后再进入 Phase 1，届时先做 1A 骨架。*
+
+---
+
+## 附录 A · Phase 1 实施记录（2026-11-22）
+
+### A.1 实际落地的 token
+
+| 角色 | 值 | 用途 |
+| --- | --- | --- |
+| `--color-canvas` | `#F2F5EF` | 页面底色（冷调纸面） |
+| `--color-surface` | `#FFFFFF` | 面板 |
+| `--color-sunken` | `#E9EEE4` | 次级底色 / 输入内嵌块 |
+| `--color-ink` | `#0F1714` | 侧栏、主舞台、主按钮 |
+| `--color-body` | `#39463F` | 正文 |
+| `--color-muted` | `#5F6C66` | 次级文字（axe 实测 ≥4.5:1） |
+| `--color-line` / `-strong` | `#DDE4D9` / `#C5D1C1` | 分隔线 / 控件描边 |
+| `--color-signal` | `#1B7A4B` | 主强调、数据线、成功态 |
+| `--color-signal-soft` | `#E2F0E6` | 成功底 |
+| `--color-lime` | `#C9F26B` | 深色面高亮（面积 <5%） |
+| `--color-warn` / `--color-danger` | `#9A5B0B` / `#B02A1F` | 警示 / 危险 |
+| `--radius-tight` / `--radius-panel` / `--radius-pill` | 10 / 18 / 999 px | 只允许三档 |
+| 字体 | Instrument Sans Variable（自托管）+ 系统中文栈 | 数字 `tabular-nums` |
+
+> 初稿的 `--color-muted: #67746E` 在 canvas 上对比度仅 4.43:1，axe 实测不达标，已改为 `#5F6C66`（4.95:1）。
+
+### A.2 与规划的偏差（都是有意的）
+
+| 规划 | 实际 | 原因 |
+| --- | --- | --- |
+| shadcn/ui CLI 生成组件 | 手写 CVA 变体 + Radix Dialog | CLI 需联网交互，且只需要 8 个基础组件；结构与 shadcn 一致（`cn()` + cva + Radix） |
+| 8 个页面（含 Onboarding / Settings） | 7 个页面 | 本轮范围明确为 Dashboard + 5 个主页面；Onboarding 与 Phase 2A 的表单/持久化强耦合，放在一起做避免返工 |
+| Dashboard 也用 Recharts | Dashboard 用自绘 SVG Sparkline | 避免首屏引入 127 kB gzip 的图表库；Recharts 只在 Progress 路由懒加载 |
+| 路由 `/training/day/:id` | `/training/day/:dayIndex`（0–6） | 与 Mock 的「周一到周日」模型一致，Phase 2 换成真实 planDayId 时再改 |
+| 进度范围为本地 state | 同步到 `?range=7\|30\|90` | 遵守「URL 反映状态」 |
+
+### A.3 已建立的验收基线
+
+- `npm run check`：tsc + eslint，0 error / 0 warning。
+- `npm run build`：首屏 101.6 kB gzip；Progress 懒加载 127.2 kB gzip。
+- `npm run test:smoke`：8 路由 × 3 视口，溢出与控制台错误均为 0。
+- `npm run test:ui`：21 条交互断言（打卡、替换、记录、表单校验、键盘可达）。
+- `npm run test:a11y`：axe WCAG 2.1 A/AA，14/14 组合无违规。
+
+### A.4 留给 Phase 2 的已知问题
+
+1. 页面状态均为组件内 `useState`，刷新即丢——Phase 2A 接 store。
+2. `CoachPage` 的回复是本地关键词规则，不是模型输出。
+3. 图表未做大数据量降采样（当前 ≤30 点，无影响）。
+4. EmptyState / ErrorState 尚未抽象（当前 Mock 数据不会为空）。
+

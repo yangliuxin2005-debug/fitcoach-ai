@@ -1,0 +1,149 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+   FitPilot AI · Design tokens
+   原则：墨色只做结构（侧栏、主舞台），纸面承载内容；绿色是信息色，
+   柠檬绿只在深色面上做高亮，面积不超过 5%。
+   ------------------------------------------------------------------ */
+
+@theme {
+  /* surfaces */
+  --color-canvas: #f2f5ef;
+  --color-surface: #ffffff;
+  --color-sunken: #e9eee4;
+
+  /* ink */
+  --color-ink: #0f1714;
+  --color-ink-raised: #18231d;
+  --color-ink-line: #26332b;
+
+  /* text */
+  --color-body: #39463f;
+  --color-muted: #5f6c66;
+  --color-ondark: #eef3ea;
+  --color-ondark-muted: #9aab9f;
+
+  /* lines */
+  --color-line: #dde4d9;
+  --color-line-strong: #c5d1c1;
+
+  /* signal */
+  --color-signal: #1b7a4b;
+  --color-signal-deep: #12603a;
+  --color-signal-soft: #e2f0e6;
+  --color-lime: #c9f26b;
+
+  /* status */
+  --color-warn: #9a5b0b;
+  --color-warn-soft: #f7eddc;
+  --color-danger: #b02a1f;
+  --color-danger-soft: #f8e7e4;
+
+  /* radius — 只允许三档 */
+  --radius-tight: 10px;
+  --radius-panel: 18px;
+  --radius-pill: 999px;
+
+  /* type */
+  --font-sans:
+    'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-numeric:
+    'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* elevation — 只有浮层用阴影，卡片用描边 */
+  --shadow-sheet: 0 24px 60px -24px rgb(15 23 20 / 0.32), 0 2px 8px -4px rgb(15 23 20 / 0.18);
+  --shadow-lift: 0 1px 2px 0 rgb(15 23 20 / 0.06), 0 8px 24px -16px rgb(15 23 20 / 0.24);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    /* 让浏览器原生控件（下拉、滚动条）保持浅色 */
+    color-scheme: light;
+    /* 移动端固定顶栏 56px，锚点与聚焦元素不被遮住 */
+    scroll-padding-top: 72px;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-body);
+    font-family: var(--font-sans);
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-ink);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: var(--color-lime);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+
+  /* 触控：去掉 300ms 双击缩放等待，并统一点击高亮 */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* iOS 在输入框字号 <16px 时会在聚焦时放大页面 */
+  @media (max-width: 639px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+
+  /* 深色面上的焦点环需要反色，否则看不见 */
+  .on-ink :focus-visible {
+    outline-color: var(--color-lime);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* 数值统一用等宽数字，避免跳动 */
+@utility display-number {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
