@@ -58,6 +58,18 @@ npm run test:a11y         # axe-core：WCAG 2.1 A/AA，8 条路由 × 2 种视�
 - `src/mocks/` — 仅剩计划模板、动作库、教练演示对话；档案/饮食/身体数据不再使用 mock。
 - `src/features/*` — 页面私有组合件，跨页复用才上移到 `src/components/`。
 
+## Git 与远端
+
+```bash
+# 本机访问 GitHub 需要走代理，否则 push 会卡在连接阶段
+$env:HTTPS_PROXY='http://127.0.0.1:7897'; $env:HTTP_PROXY='http://127.0.0.1:7897'
+git push
+```
+
+- 远端：`https://github.com/yangliuxin2005-debug/fitcoach-ai`
+- 分支：`master`（跟踪 `origin/master`）
+- 回滚点：`git tag pre-phase-2b`
+
 ## Agent Skills
 
 项目级 Skills 位于 `.agents/skills/`，由 `skills-lock.json` 锁定版本：
