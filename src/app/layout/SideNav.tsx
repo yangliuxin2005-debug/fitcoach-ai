@@ -1,7 +1,8 @@
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import { primaryNav, secondaryNav, type NavItem } from '@/app/nav';
-import { profile } from '@/mocks/profile';
+import { GOAL_LABELS } from '@/domain/profile';
+import { useProfileStore } from '@/stores/profileStore';
 
 function NavRow({ item, compact }: { item: NavItem; compact?: boolean }) {
   const Icon = item.icon;
@@ -46,7 +47,9 @@ function NavRow({ item, compact }: { item: NavItem; compact?: boolean }) {
 }
 
 export function SideNav() {
-  const initials = profile.name.slice(0, 1);
+  const profile = useProfileStore((state) => state.profile);
+  const initials = profile.name.trim().slice(0, 1) || '你';
+  const goalLabel = GOAL_LABELS[profile.goal];
 
   return (
     <aside className="on-ink sticky top-0 hidden h-dvh w-[76px] shrink-0 flex-col border-r border-white/6 bg-ink px-3 py-5 md:flex lg:w-[232px] lg:px-4">
@@ -87,9 +90,11 @@ export function SideNav() {
             {initials}
           </span>
           <span className="hidden min-w-0 flex-col leading-tight lg:flex">
-            <span className="truncate text-[12.5px] font-medium text-ondark">{profile.name}</span>
+            <span className="truncate text-[12.5px] font-medium text-ondark">
+              {profile.name.trim() || '未设置档案'}
+            </span>
             <span className="mt-0.5 truncate text-[10.5px] text-ondark-muted">
-              {profile.goalLabel} · 第 3 周
+              {profile.updatedAt ? `${goalLabel} · 第 3 周` : '前往档案页填写'}
             </span>
           </span>
         </div>

@@ -1,11 +1,16 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Link, Outlet } from 'react-router-dom';
 import { MobileTabBar } from './MobileTabBar';
 import { SideNav } from './SideNav';
 import { Toaster } from '@/components/ui/Toaster';
-import { profile } from '@/mocks/profile';
+import { setStorageErrorReporter } from '@/lib/storage';
+import { useProfileStore } from '@/stores/profileStore';
+import { useToastStore } from '@/stores/toastStore';
 
 function MobileTopBar() {
+  const profile = useProfileStore((state) => state.profile);
+  const initials = profile.name.trim().slice(0, 1) || '你';
+
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-canvas/90 px-4 backdrop-blur-md md:hidden">
       <Link to="/" className="flex items-center gap-2">
@@ -16,10 +21,10 @@ function MobileTopBar() {
       </Link>
       <Link
         to="/profile"
-        aria-label={`${profile.initials}的个人档案`}
+        aria-label={`${initials}的个人档案`}
         className="grid size-9 place-items-center rounded-pill bg-sunken text-[12px] font-semibold text-ink"
       >
-        {profile.initials}
+        {initials}
       </Link>
     </header>
   );
@@ -36,6 +41,13 @@ function PageFallback() {
 }
 
 export function AppShell() {
+  const showToast = useToastStore((state) => state.show);
+
+  /* 存储异常（不可用 / 配额不足 / 数据损坏）统一走 toast，不阻塞页面 */
+  useEffect(() => {
+    setStorageErrorReporter((message) => showToast(message));
+  }, [showToast]);
+
   return (
     <div className="min-h-dvh md:flex">
       <a

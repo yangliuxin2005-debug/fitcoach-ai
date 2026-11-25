@@ -1,10 +1,3 @@
-import { profile } from '@/mocks/profile';
-
-function bmi(heightCm: number, weightKg: number) {
-  const m = heightCm / 100;
-  return m > 0 ? weightKg / (m * m) : 0;
-}
-
 export function ProfileSummary({
   name,
   age,
@@ -24,7 +17,8 @@ export function ProfileSummary({
   levelLabel: string;
   dirty: boolean;
 }) {
-  const value = bmi(heightCm, weightKg);
+  const initials = name.trim().slice(0, 1) || '你';
+  const value = heightCm > 0 && weightKg > 0 ? weightKg / (heightCm / 100) ** 2 : null;
 
   return (
     <aside className="lg:sticky lg:top-8 lg:self-start">
@@ -34,12 +28,13 @@ export function ProfileSummary({
             aria-hidden
             className="grid size-12 place-items-center rounded-pill bg-ink text-[17px] font-semibold text-lime"
           >
-            {profile.initials}
+            {initials}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[16px] font-semibold text-ink">{name || '未命名'}</p>
+            <p className="truncate text-[16px] font-semibold text-ink">{name.trim() || '未命名'}</p>
             <p className="mt-0.5 truncate text-[12px] text-muted">
-              {age} 岁 · {sex === 'male' ? '男' : '女'} · {levelLabel}
+              {age > 0 ? `${age} 岁` : '年龄未填'} ·{' '}
+              {sex === 'male' ? '男' : sex === 'female' ? '女' : '未填写性别'} · {levelLabel}
             </p>
           </div>
         </div>
@@ -48,20 +43,23 @@ export function ProfileSummary({
           <div>
             <dt className="text-[11px] text-muted">身高</dt>
             <dd className="display-number mt-0.5 text-[19px] text-ink">
-              {heightCm}
+              {heightCm > 0 ? heightCm : '—'}
               <span className="ml-0.5 text-[11px] font-normal text-muted">cm</span>
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] text-muted">体重</dt>
+            <dt className="text-[11px] text-muted">当前体重</dt>
             <dd className="display-number mt-0.5 text-[19px] text-ink">
-              {weightKg.toFixed(1)}
-              <span className="ml-0.5 text-[11px] font-normal text-muted">kg</span>
+              {weightKg > 0 ? weightKg.toFixed(1) : '未记录'}
+              {weightKg > 0 ? <span className="ml-0.5 text-[11px] font-normal text-muted">kg</span> : null}
             </dd>
+            <dd className="mt-0.5 text-[10.5px] text-muted">来自身体数据</dd>
           </div>
           <div>
             <dt className="text-[11px] text-muted">BMI</dt>
-            <dd className="display-number mt-0.5 text-[19px] text-ink">{value.toFixed(1)}</dd>
+            <dd className="display-number mt-0.5 text-[19px] text-ink">
+              {value ? value.toFixed(1) : '—'}
+            </dd>
           </div>
           <div>
             <dt className="text-[11px] text-muted">目标</dt>

@@ -137,6 +137,29 @@
 
 ---
 
+## Phase 2B.1 · 个人档案与持久化基础（2026-11-25 完成）
+
+- [x] B1-01 检查现有代码与存储键，打标签 `pre-phase-2b` 作为回滚点
+- [x] B1-02 `domain/profile.ts`：档案模型、校验、BMI、营养目标估算（纯函数）
+- [x] B1-03 `lib/storage`：localStorage 不可用降级、配额异常、损坏数据隔离备份、hydration hook
+- [x] B1-04 `stores/profileStore.ts`：`fitpilot:profile`，schemaVersion 1，sanitize + migrate
+- [x] B1-05 Profile 页接 store：校验、保存 Toast、未保存提示、清空二次确认
+- [x] B1-06 体重从档案中移除（改由身体数据派生），补 活动水平 / 饮食预算 / 性别可略过
+- [x] B1-07 侧栏与移动端头像改读 store（空档案显示「未设置档案」）
+- [x] B1-08 单测 +12（共 33），E2E `test:profile` 14 条
+- [x] B1-09 验证：清空档案不影响 `fitpilot:training`
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm run check` | 通过 |
+| `npm run test:unit` | 33/33 |
+| `npm run test:profile` | 14/14 |
+| `npm run test:ui` | 22/22 |
+| `npm run test:checkin` | 40/40 |
+| smoke / a11y | 通过 / 16 组无违规 |
+
+---
+
 ## Phase 2A · 表单、状态与本地数据（下一步）
 
 - [ ] P2A-01 `domain/types.ts` 落地正式领域类型（替换 `mocks/types.ts`）

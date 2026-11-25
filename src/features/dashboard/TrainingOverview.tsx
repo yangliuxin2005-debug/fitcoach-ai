@@ -2,12 +2,13 @@ import { Link } from 'react-router-dom';
 import { CalendarDays } from 'lucide-react';
 import { Progress } from '@/components/ui/Progress';
 import { monthStats, type TrainingRecords } from '@/domain/training';
-import { profile } from '@/mocks/profile';
+import { useProfileStore } from '@/stores/profileStore';
 
 export function TrainingOverview({ records }: { records: TrainingRecords }) {
+  const daysPerWeek = useProfileStore((state) => state.profile.daysPerWeek);
   const now = new Date();
   const stats = monthStats(records, now.getFullYear(), now.getMonth());
-  const goal = Math.max(1, profile.daysPerWeek * 4);
+  const goal = Math.max(1, (daysPerWeek || 3) * 4);
   const pct = Math.min(100, Math.round((stats.days / goal) * 100));
 
   return (

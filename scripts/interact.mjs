@@ -115,6 +115,8 @@ async function run() {
 
   // ── 档案页：表单校验与保存 ───────────────────────────────────
   await page.goto(`${BASE}/profile`, { waitUntil: 'networkidle' });
+  await page.getByLabel('称呼').fill('测试用户');
+  await page.getByLabel('身高').fill('178');
   await page.getByLabel('年龄').fill('8');
   await page.getByRole('button', { name: '保存档案' }).click();
   const ageError = await page.getByText('请输入 14–90 岁之间的年龄').isVisible();
@@ -122,8 +124,12 @@ async function run() {
 
   await page.getByLabel('年龄').fill('29');
   await page.getByRole('button', { name: '保存档案' }).click();
-  const saved = await page.getByText('已保存（Phase 1 仅保存在页面状态中）').isVisible();
+  const saved = await page.getByText('档案已保存到本机').isVisible();
   check('合法档案可保存并提示', saved);
+
+  await page.reload({ waitUntil: 'networkidle' });
+  const persistedName = await page.getByLabel('称呼').inputValue();
+  check('刷新后档案仍在', persistedName === '测试用户', persistedName);
 
   // ── 键盘可达性 ───────────────────────────────────────────────
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });

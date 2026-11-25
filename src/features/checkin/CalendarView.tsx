@@ -3,18 +3,19 @@ import { monthLabel, shiftMonth } from '@/domain/training';
 import { CheckInDialog } from '@/features/checkin/CheckInDialog';
 import { MonthCalendar } from '@/features/checkin/MonthCalendar';
 import { MonthStatsPanel } from '@/features/checkin/MonthStatsPanel';
-import { profile } from '@/mocks/profile';
+import { useProfileStore } from '@/stores/profileStore';
 import { useTrainingStore } from '@/stores/trainingStore';
 
 export function CalendarView() {
   const records = useTrainingStore((state) => state.records);
+  const daysPerWeek = useProfileStore((state) => state.profile.daysPerWeek);
   const today = new Date();
   const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [selected, setSelected] = useState<string | null>(null);
 
   const isCurrentMonth =
     cursor.year === today.getFullYear() && cursor.month === today.getMonth();
-  const goalDays = Math.max(1, profile.daysPerWeek * 4);
+  const goalDays = Math.max(1, (daysPerWeek || 3) * 4);
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,640px)_300px] xl:items-start xl:gap-6">
