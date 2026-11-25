@@ -2,15 +2,34 @@ import { Link } from 'react-router-dom';
 import { CalendarDays, Dumbbell } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { planMeta } from '@/mocks/plan';
-import { exercises } from '@/mocks/exercises';
-import type { WeekDay } from '@/mocks/selectors';
+import { exercises } from '@/domain/exerciseCatalog';
+import type { WeekDay } from '@/domain/workoutSchedule';
 
 function totalSets(day: WeekDay) {
   return day.blocks.reduce((sum, block) => sum + block.sets, 0);
 }
 
 export function TodayWorkoutPanel({ day }: { day: WeekDay }) {
+  if (day.kind === 'unplanned') {
+    return (
+      <section className="on-ink flex flex-col justify-between overflow-hidden rounded-panel bg-ink p-6 text-ondark sm:p-7">
+        <div>
+          <div className="flex items-center gap-2 text-[11.5px] text-ondark-muted">
+            <CalendarDays size={13} aria-hidden />
+            还没有训练计划
+          </div>
+          <h2 className="mt-3 text-[26px] font-semibold text-ondark sm:text-[30px]">先生成一份</h2>
+          <p className="mt-2 max-w-[38ch] text-[13px] leading-relaxed text-ondark-muted">
+            根据你的档案、器材与每周时间，自动排出一份可执行的训练计划。计划可以随时重新生成，旧版本会保留。
+          </p>
+        </div>
+        <Link to="/training" className={cn(buttonVariants({ variant: 'lime' }), 'mt-6 self-start')}>
+          去生成训练计划
+        </Link>
+      </section>
+    );
+  }
+
   if (day.kind === 'rest') {
     return (
       <section className="on-ink flex flex-col justify-between overflow-hidden rounded-panel bg-ink p-6 text-ondark sm:p-7">
@@ -59,9 +78,7 @@ export function TodayWorkoutPanel({ day }: { day: WeekDay }) {
             今日训练
           </span>
           <span aria-hidden className="h-3 w-px bg-white/16" />
-          <span className="truncate">
-            第 {planMeta.week} 周 · {planMeta.name.split(' · ')[0]}
-          </span>
+          <span className="truncate">计划第 {day.planVersion} 版</span>
         </div>
 
         <div className="mt-3 flex items-start justify-between gap-4">

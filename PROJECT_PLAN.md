@@ -1160,3 +1160,56 @@ interface TrainingDayRecord {
 4. 数据仅在本机 localStorage，多设备需要手动导出/导入。
 5. 导入为覆盖式恢复，不支持按记录合并。
 
+---
+
+## 附录 D · Phase 2C：动态训练计划引擎（2026-11-25）
+
+### D.1 规则引擎
+
+`src/domain/workoutPlan.ts` 是纯函数生成器：相同档案 → 相同周计划（无随机）。
+
+输入：`goal / level / activityLevel / daysPerWeek / minutesPerSession / equipment[] / limitations[]`，体重只作为快照记录，不影响训练结构。
+
+决策顺序：
+
+1. **分化**：2 天全身 A/B；3 天全身 A/B/C；4 天上下肢；5 天上下肢 + 全身；6 天推拉腿 ×2。每套模板有固定的训练日（如 4 天为周一/二/四/五），保证恢复间隔。
+2. **动作筛选**：器材匹配（`徒手` 恒可用）→ 运动限制过滤（与档案「运动限制」同标签）→ 难度过滤（新手排除 advanced）→ 按目标适配度、复合动作优先、本周已用次数打分，取最高分且未用过的动作。
+3. **处方**：按目标给组数/次数/休息/RPE（力量 5×3–5 休 180s；增肌 4×6–10 休 150s；减脂 3×8–12 休 90s；健康 2×10–12 休 90s）。新手减 1 组、休息 +15s、强度上限下调。
+4. **时间预算**：热身 8 分钟 + Σ 组数×(45s + 组间休息)；30 分钟档自动压缩到 ≤3 组、≤90s 休息，不做「为填满时间而加量」；有氧只按目标加入（减脂 20 分钟、体能 25 分钟、健康 15 分钟）。
+5. **兜底**：器材受限导致动作不足 3 个时，从可用动作补齐；全部动作都是有氧时补一个核心动作。
+
+### D.2 动作库
+
+`src/domain/exerciseCatalog.ts`：46 个动作，覆盖胸/背/肩/二头/三头/核心/股四头/腘绳/臀/小腿/有氧。字段包括 `id / name / en / group / pattern / primary / secondary / equipment / level / kind / goals / impact / tempo / cues / mistakes / altIds / contraindications`。提供 `byGroup`、`alternativesOf`、`getExercise`。动作替换沿用 `altIds`，与 WorkoutDay 的「替换动作」功能一致。
+
+### D.3 数据模型与版本
+
+```ts
+WorkoutPlan { id, version, createdAt, effectiveFrom, goal, level,
+              daysPerWeek, minutesPerSession, split, rationale,
+              profileSnapshot, weeklySchedule: PlannedWorkout[] }
+PlannedWorkout { id, dayIndex, weekday, title, trainingType,
+                 muscleGroups, estimatedMinutes, exercises: PlannedExercise[] }
+PlannedExercise { exerciseId, sets, reps, restSeconds, rpe, loadHint, durationMinutes? }
+```
+
+- `weeklySchedule[].dayIndex` 与 `/training/day/:index` 一一对应，训练实例 id 仍由 `makeWorkoutId(dateKey, dayIndex)` 生成，打卡 Store 与撤销逻辑零改动。
+- 计划存在 `fitpilot:workout-plans`，按 `version` 递增保存全部历史；`effectiveFrom` 决定某一天用哪一版（`planForDate`）。
+- 重新生成默认 `nextMondayKey()` 生效，可在预览里勾选「立即生效」覆盖本周剩余安排。
+- 训练记录永远独立存储：换计划不会改写任何历史打卡。
+
+### D.4 完成率口径
+
+`resolveWeek(plans, records, now)` 逐日解析：该日生效计划的 `dayIndex` 有无训练 → 训练日/休息日；该日无计划 → `unplanned`。
+完成判断只认 `session.workoutId === makeWorkoutId(date, dayIndex)`，手动运动记录不计入。
+
+`weekStats`：`planned`（本周计划训练日）、`due`（≤ 今天）、`done`（due 中已完成）、`pct = done / due`。休息日与未来训练日不进分母。`monthPlanStats` 按自然月逐日统计，用于 Progress 的月度执行率。
+
+### D.5 已知限制
+
+1. 历史版本只读，暂不支持「回滚到旧版本」；需要时通过重新生成创建新版本。
+2. 计划按周固定，不随单次训练表现（RPE、完成难度）动态调整。
+3. 动作替换只影响当天页面展示，不回写计划。
+4. 有氧只有稳态选项，没有 HIIT（避免给新手过高冲击）。
+5. 训练日固定为模板预设，用户不能手动改到其它星期。
+

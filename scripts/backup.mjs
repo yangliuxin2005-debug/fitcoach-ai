@@ -2,6 +2,7 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { planPayload } from './plan-fixture.mjs';
 
 const BASE = 'http://localhost:5173';
 const KEYS = {
@@ -9,6 +10,7 @@ const KEYS = {
   metrics: 'fitpilot:metrics',
   nutrition: 'fitpilot:nutrition',
   training: 'fitpilot:training',
+  plans: 'fitpilot:workout-plans',
 };
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -41,6 +43,10 @@ const readState = () =>
   }, KEYS);
 
 async function seed() {
+  await page.evaluate(
+    (payload) => localStorage.setItem('fitpilot:workout-plans', JSON.stringify(payload)),
+    planPayload({ effectiveFrom: today }),
+  );
   await page.evaluate(
     ([keys, date]) => {
       localStorage.setItem(keys.profile, JSON.stringify({
@@ -99,6 +105,7 @@ async function run() {
   check('导出包含四个数据分区', Boolean(pkg.profile && pkg.bodyMetrics && pkg.nutrition && pkg.training));
   check('导出 schemaVersion 正确', pkg.schemaVersion === 1, String(pkg.schemaVersion));
   check('导出训练记录数与当前一致', pkg.training.records[today].sessions.length === 2, String(pkg.training.records[today].sessions.length));
+  check('导出包含训练计划', Array.isArray(pkg.workoutPlans) && pkg.workoutPlans.length === 1, String(pkg.workoutPlans?.length ?? 'none'));
 
   // 2. 清空数据
   await page.evaluate((keys) => {
@@ -119,6 +126,7 @@ async function run() {
   await page.getByText('即将导入的数据').waitFor({ timeout: 5000 });
   const summaryText = await page.locator('section', { hasText: '即将导入的数据' }).first().textContent();
   check('导入前展示摘要', Boolean(summaryText?.includes('训练记录')), summaryText?.slice(0, 60) ?? '');
+  check('摘要包含训练计划版本数', Boolean(summaryText?.includes('训练计划') && summaryText?.includes('1 个版本')), '');
 
   // 4. 确认导入
   await page.getByRole('button', { name: '确认导入并覆盖' }).click();

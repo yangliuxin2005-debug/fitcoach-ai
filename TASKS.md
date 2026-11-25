@@ -10,12 +10,12 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | **Phase 2B 完成（个人数据中心与统一持久化），等待验收** |
-| 上一阶段 | Phase 2B.2 身体数据中心 |
-| 下一阶段 | 待定：Phase 3 AI / 或 Phase 2C 计划引擎 |
+| 当前阶段 | **Phase 2C 完成（动态个性化训练计划引擎），等待验收** |
+| 上一阶段 | Phase 2B 个人数据中心与统一持久化 |
+| 下一阶段 | 待定：Phase 3 AI / 或计划执行反馈闭环 |
 | 最近更新 | 2026-11-25 |
 | 阻塞项 | 无 |
-| 回滚点 | git tag `pre-phase-2b`（4ab39d0） |
+| 回滚点 | git tag `pre-phase-2b`（4ab39d0）；Phase 2C 起点 `2583626` |
 
 ---
 
@@ -183,6 +183,40 @@
 
 ---
 
+## Phase 2C · 动态训练计划引擎（2026-11-25 完成）
+
+- [x] C-01 `domain/exerciseCatalog.ts`：46 个动作的结构化动作库（部位/器材/难度/目标/限制/替换）
+- [x] C-02 `domain/workoutPlan.ts`：规则引擎（2–6 天分化、目标处方、器材与限制过滤、时间预算）
+- [x] C-03 `domain/workoutSchedule.ts`：按日期解析生效计划、本周视图、完成率与月度统计
+- [x] C-04 `stores/workoutPlanStore.ts`：`fitpilot:workout-plans` v1 + 版本历史 + 迁移
+- [x] C-05 训练页改造：空状态 → 预览 → 确认启用；当前计划、计划容量、历史版本
+- [x] C-06 档案条件变化提示「是否重新生成」，默认从下周一生效，可勾选立即生效
+- [x] C-07 Dashboard / Progress 改用真实计划分母（应完成 = 已到期训练日）
+- [x] C-08 手动运动记录不再冒充计划完成（按 workoutId 精确匹配）
+- [x] C-09 训练日页面兼容：继续使用 makeWorkoutId，打卡/撤销/日历逻辑未改动
+- [x] C-10 JSON 备份兼容：新增 `workoutPlans` 分区，旧备份不覆盖现有计划
+- [x] C-11 单测 +27（共 96），E2E `test:plan` 18 条
+
+### Phase 2C 验收结果（真实运行）
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| 类型 + lint | `npm run check` | 通过 |
+| 生产构建 | `npm run build` | 通过 |
+| 领域单测 | `npm run test:unit` | **96/96** |
+| 训练计划 | `npm run test:plan` | 18/18 |
+| 训练打卡 | `npm run test:checkin` | 40/40 |
+| 档案 | `npm run test:profile` | 14/14 |
+| 身体数据 | `npm run test:metrics` | 15/15 |
+| 饮食 | `npm run test:nutrition` | 18/18 |
+| 备份 | `npm run test:backup` | 19/19 |
+| 持久化容错 | `npm run test:persistence` | 8/8 |
+| Phase 1 回归 | `npm run test:ui` | 22/22 |
+| 路由/溢出/控制台 | `npm run test:smoke` | 0 问题 |
+| 无障碍 | `npm run test:a11y` | 16/16 无违规 |
+
+---
+
 ## Phase 2B.3 · 饮食管理（2026-11-25 完成）
 
 - [x] B3-01 `domain/nutrition.ts`：餐次/食物/目标模型、校验、汇总、饮水
@@ -269,3 +303,4 @@
 | 2026-11-25 | Phase 2B.2 完成：身体数据中心 + 真实数据进展页 |
 | 2026-11-25 | Phase 2B.3 完成：饮食 store + 真实饮食页 |
 | 2026-11-25 | Phase 2B.4 完成：数据导出/导入（事务式恢复）+ 持久化容错测试 |
+| 2026-11-25 | Phase 2C 完成：规则驱动训练计划引擎 + 计划版本管理 + 完成率真实分母 |

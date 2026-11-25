@@ -7,6 +7,7 @@ import type { Profile } from './profile';
 import type { BodyMetricEntry } from './bodyMetrics';
 import type { DayLog, NutritionTargets } from './nutrition';
 import type { TrainingRecords } from './training';
+import type { WorkoutPlan } from './workoutPlan';
 import { isRecord } from '@/lib/storage';
 
 export const BACKUP_APPLICATION = 'fitpilot-ai';
@@ -20,6 +21,8 @@ export interface BackupPackage {
   bodyMetrics: { entries: BodyMetricEntry[] };
   nutrition: { targets: NutritionTargets | null; days: Record<string, DayLog> };
   training: { records: TrainingRecords };
+  /** Phase 2C 起加入；旧数据包没有该字段时保持现有计划不动 */
+  workoutPlans?: WorkoutPlan[];
 }
 
 export interface BackupSummary {
@@ -32,6 +35,7 @@ export interface BackupSummary {
   nutritionItems: number;
   trainingDays: number;
   trainingSessions: number;
+  workoutPlans: number;
 }
 
 export function buildBackup(input: {
@@ -40,6 +44,7 @@ export function buildBackup(input: {
   targets: NutritionTargets | null;
   days: Record<string, DayLog>;
   records: TrainingRecords;
+  plans?: WorkoutPlan[];
   now?: Date;
 }): BackupPackage {
   return {
@@ -50,6 +55,7 @@ export function buildBackup(input: {
     bodyMetrics: { entries: [...input.entries] },
     nutrition: { targets: input.targets, days: { ...input.days } },
     training: { records: { ...input.records } },
+    workoutPlans: [...(input.plans ?? [])],
   };
 }
 
@@ -75,6 +81,7 @@ export function summarizeBackup(data: BackupPackage): BackupSummary {
     nutritionItems,
     trainingDays,
     trainingSessions,
+    workoutPlans: data.workoutPlans?.length ?? 0,
   };
 }
 
@@ -180,6 +187,24 @@ export function validateBackup(raw: unknown): BackupValidation {
   validateMetricsSection(raw.bodyMetrics, errors);
   validateNutritionSection(raw.nutrition, errors);
   validateTrainingSection(raw.training, errors);
+
+  if (raw.workoutPlans !== undefined) {
+    if (!Array.isArray(raw.workoutPlans)) {
+      errors.push('训练计划数据格式非法（workoutPlans 应为数组）');
+    } else {
+      for (const plan of raw.workoutPlans) {
+        if (
+          !isRecord(plan) ||
+          typeof plan.id !== 'string' ||
+          typeof plan.version !== 'number' ||
+          !isDateKey(plan.effectiveFrom)
+        ) {
+          errors.push('训练计划数据存在结构非法项');
+          break;
+        }
+      }
+    }
+  }
 
   if (errors.length > 0) return { ok: false, errors };
 

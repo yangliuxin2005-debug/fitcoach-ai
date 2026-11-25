@@ -1,3 +1,7 @@
+/**
+ * @deprecated Phase 2C 起训练计划由规则引擎 `@/domain/workoutPlan` 生成。
+ * 该静态模板仅保留用于回滚参考，应用内已无引用。
+ */
 import type { PlanDayMock } from './types';
 
 /** 一周 4 练：周一推 / 周三腿 / 周五代谢 / 周日拉。0 = 周一。 */

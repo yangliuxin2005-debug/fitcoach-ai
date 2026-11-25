@@ -9,8 +9,8 @@ import { WeekStats } from '@/features/dashboard/WeekStats';
 import { TrainingOverview } from '@/features/dashboard/TrainingOverview';
 import { QuickActions } from '@/features/dashboard/QuickActions';
 import { MetricEntryDialog } from '@/features/metrics/MetricEntryDialog';
-import { buildWeek, todayDay, weekStats } from '@/mocks/selectors';
-import { planMeta } from '@/mocks/plan';
+import { resolveWeek, todayDay, weekStats } from '@/domain/workoutSchedule';
+import { latestPlan } from '@/domain/workoutSchedule';
 import { formatFullDate } from '@/lib/date';
 import { toDateKey } from '@/domain/dateKey';
 import { monthStats } from '@/domain/training';
@@ -19,6 +19,7 @@ import { dayOf, dayTotals } from '@/domain/nutrition';
 import { useBodyMetricsStore } from '@/stores/bodyMetricsStore';
 import { useNutritionStore } from '@/stores/nutritionStore';
 import { useTrainingStore } from '@/stores/trainingStore';
+import { useWorkoutPlanStore } from '@/stores/workoutPlanStore';
 
 export default function DashboardPage() {
   const records = useTrainingStore((state) => state.records);
@@ -26,10 +27,12 @@ export default function DashboardPage() {
   const days = useNutritionStore((state) => state.days);
   const targets = useNutritionStore((state) => state.targets);
   const setWater = useNutritionStore((state) => state.setWater);
+  const plans = useWorkoutPlanStore((state) => state.plans);
 
-  const week = useMemo(() => buildWeek(undefined, records), [records]);
+  const week = useMemo(() => resolveWeek(plans, records), [plans, records]);
   const today = todayDay(week);
   const stats = weekStats(week);
+  const plan = useMemo(() => latestPlan(plans), [plans]);
 
   const todayDate = toDateKey(new Date());
   const day = dayOf(days, todayDate);
@@ -55,11 +58,15 @@ export default function DashboardPage() {
       <PageHeader
         meta={formatFullDate(today.date)}
         title={title}
-        description={`增肌四分化第 ${planMeta.week} 周，本周已完成 ${stats.done}/${stats.planned} 次训练。`}
+        description={
+          plan
+            ? `${plan.split} · 第 ${plan.version} 版 · 本周应完成 ${stats.due} 次，已完成 ${stats.done} 次。`
+            : '还没有训练计划，去「训练」页按档案生成一份。'
+        }
         actions={
           <div className="hidden items-center gap-4 text-[12px] text-muted sm:flex">
             <span>
-              本周完成 <span className="font-medium text-ink">{stats.done}</span> / {stats.planned}
+              本周完成 <span className="font-medium text-ink">{stats.done}</span> / {stats.due}
             </span>
             <span aria-hidden className="h-3 w-px bg-line-strong" />
             <span>
@@ -101,7 +108,7 @@ export default function DashboardPage() {
         <div className="min-w-0 lg:col-span-5">
           <div className="flex flex-col gap-5">
             <TrainingOverview records={records} />
-            <WeekStats done={stats.done} planned={stats.planned} />
+            <WeekStats done={stats.done} due={stats.due} planned={stats.planned} pct={stats.pct} />
             <CoachNote hasRecords={month.sessions > 0} />
           </div>
         </div>

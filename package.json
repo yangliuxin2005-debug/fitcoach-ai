@@ -15,9 +15,10 @@
     "test:profile": "node scripts/profile.mjs",
     "test:metrics": "node scripts/metrics.mjs",
     "test:nutrition": "node scripts/nutrition.mjs",
+    "test:plan": "node scripts/plan.mjs",
     "test:backup": "node scripts/backup.mjs",
     "test:persistence": "node scripts/persistence.mjs",
-    "test:all": "npm run test:unit && npm run test:profile && npm run test:metrics && npm run test:nutrition && npm run test:checkin && npm run test:backup && npm run test:persistence",
+    "test:all": "npm run test:unit && npm run test:profile && npm run test:metrics && npm run test:nutrition && npm run test:plan && npm run test:checkin && npm run test:backup && npm run test:persistence",
     "test:ui": "node scripts/interact.mjs",
     "test:a11y": "node scripts/a11y.mjs"
   },

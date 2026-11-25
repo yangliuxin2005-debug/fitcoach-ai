@@ -1,3 +1,7 @@
+/**
+ * @deprecated Phase 2C 起由 `@/domain/workoutSchedule` 取代（基于真实计划版本）。
+ * 文件保留用于回滚参考，应用内已无引用。
+ */
 import { toDateKey, type TrainingRecords } from '@/domain/training';
 import { dateOfWeekday, todayIndex } from '@/lib/date';
 import type { DayKind, LogStatus, PlanBlockMock } from './types';

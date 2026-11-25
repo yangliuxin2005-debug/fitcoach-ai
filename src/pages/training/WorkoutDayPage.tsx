@@ -11,10 +11,11 @@ import { ExerciseDetailDialog } from '@/features/workout/ExerciseDetailDialog';
 import { cn } from '@/lib/cn';
 import { WEEKDAY_CN, formatMonthDay } from '@/lib/date';
 import { findSessionByWorkoutId, makeWorkoutId, toDateKey, todayKey } from '@/domain/training';
+import { resolveWeek } from '@/domain/workoutSchedule';
+import { exercises } from '@/domain/exerciseCatalog';
+import { useWorkoutPlanStore } from '@/stores/workoutPlanStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useTrainingStore } from '@/stores/trainingStore';
-import { buildWeek } from '@/mocks/selectors';
-import { exercises } from '@/mocks/exercises';
 
 const difficultyOptions = [
   { value: 'too_easy', label: '太轻松' },
@@ -29,9 +30,10 @@ export default function WorkoutDayPage() {
   const records = useTrainingStore((state) => state.records);
   const addSession = useTrainingStore((state) => state.add);
   const removeByWorkout = useTrainingStore((state) => state.removeByWorkout);
+  const plans = useWorkoutPlanStore((state) => state.plans);
   const showToast = useToastStore((state) => state.show);
 
-  const week = useMemo(() => buildWeek(undefined, records), [records]);
+  const week = useMemo(() => resolveWeek(plans, records), [plans, records]);
   const day = week.find((item) => item.index === Number(dayIndex));
 
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -81,6 +83,21 @@ export default function WorkoutDayPage() {
           返回训练计划
         </Link>
       </section>
+    );
+  }
+
+  if (day.kind === 'unplanned') {
+    return (
+      <div>
+        <PageHeader
+          meta={`周${WEEKDAY_CN[day.index]} · ${formatMonthDay(day.date)}`}
+          title="这一天还没有训练安排"
+          description="生成训练计划后，每个训练日都会自动出现在这里。"
+        />
+        <Link to="/training" className={buttonVariants({ variant: 'primary' })}>
+          去生成训练计划
+        </Link>
+      </div>
     );
   }
 

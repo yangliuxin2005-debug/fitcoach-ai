@@ -1,13 +1,13 @@
 import { ArrowLeftRight, Check } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
-import { exercises } from '@/mocks/exercises';
-import type { ExerciseMock, PlanBlockMock } from '@/mocks/types';
+import { exercises, type CatalogExercise } from '@/domain/exerciseCatalog';
+import type { ScheduleBlock } from '@/domain/workoutSchedule';
 
 type ExerciseDetailDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  block: PlanBlockMock | null;
-  currentExercise: ExerciseMock | undefined;
+  block: ScheduleBlock | null;
+  currentExercise: CatalogExercise | undefined;
   swapped: boolean;
   onSwap: (exerciseId: string) => void;
   onUnswap: () => void;
@@ -26,7 +26,7 @@ export function ExerciseDetailDialog({
 
   const alternatives = currentExercise.altIds
     .map((id) => exercises[id])
-    .filter((item): item is ExerciseMock => Boolean(item));
+    .filter((item): item is CatalogExercise => Boolean(item));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

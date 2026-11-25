@@ -24,10 +24,10 @@ import {
 import { formatCN } from '@/lib/date';
 import { parseDateKey } from '@/domain/dateKey';
 import { monthStats, weeklyTrainingStats } from '@/domain/training';
-import { buildWeek, weekStats } from '@/mocks/selectors';
-import { useProfileStore } from '@/stores/profileStore';
+import { monthPlanStats, resolveWeek, weekStats } from '@/domain/workoutSchedule';
 import { useBodyMetricsStore } from '@/stores/bodyMetricsStore';
 import { useTrainingStore } from '@/stores/trainingStore';
+import { useWorkoutPlanStore } from '@/stores/workoutPlanStore';
 import { cn } from '@/lib/cn';
 
 const rangeItems: { value: WeightRange; label: string }[] = [
@@ -47,7 +47,7 @@ const rangeLabel: Record<WeightRange, string> = {
 export default function ProgressPage() {
   const entries = useBodyMetricsStore((state) => state.entries);
   const records = useTrainingStore((state) => state.records);
-  const daysPerWeek = useProfileStore((state) => state.profile.daysPerWeek);
+  const plans = useWorkoutPlanStore((state) => state.plans);
   const [searchParams, setSearchParams] = useSearchParams();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<BodyMetricEntry | null>(null);
@@ -68,12 +68,15 @@ export default function ProgressPage() {
   const measurements = useMemo(() => latestMeasurements(entries), [entries]);
   const hasAverage = trend.some((point) => point.average !== null);
 
-  const week = useMemo(() => weekStats(buildWeek(undefined, records)), [records]);
+  const week = useMemo(() => weekStats(resolveWeek(plans, records)), [plans, records]);
+  const planMonth = useMemo(() => {
+    const now = new Date();
+    return monthPlanStats(plans, records, now.getFullYear(), now.getMonth());
+  }, [plans, records]);
   const month = useMemo(() => {
     const now = new Date();
-    const stats = monthStats(records, now.getFullYear(), now.getMonth());
-    return { ...stats, goalDays: Math.max(1, (daysPerWeek || 3) * 4) };
-  }, [records, daysPerWeek]);
+    return monthStats(records, now.getFullYear(), now.getMonth());
+  }, [records]);
   const weekly = useMemo(() => weeklyTrainingStats(records, 4), [records]);
   const hasTraining = weekly.some((item) => item.sessions > 0);
 
@@ -154,8 +157,8 @@ export default function ProgressPage() {
           {
             label: '本周训练',
             value: `${week.done}`,
-            unit: `/ ${week.planned} 次`,
-            note: `完成率 ${week.pct}%`,
+            unit: `/ ${week.due} 次`,
+            note: `计划 ${week.planned} 次 · 完成率 ${week.pct}%`,
             tone: 'neutral',
           },
           {
@@ -255,18 +258,34 @@ export default function ProgressPage() {
             </div>
             <div className="mt-3 space-y-3">
               {[
-                ['本周完成', `${week.done}/${week.planned}`, week.pct],
-                ['本月天数', `${month.days} 天`, Math.min(100, Math.round((month.days / Math.max(1, month.goalDays)) * 100))],
-              ].map(([label, value, pct]) => (
-                <div key={String(label)}>
+                {
+                  label: '本周计划完成',
+                  value: `${week.done}/${week.due}`,
+                  pct: week.pct,
+                },
+                {
+                  label: '本月计划完成',
+                  value: `${planMonth.done}/${planMonth.due}`,
+                  pct: planMonth.pct,
+                },
+              ].map((item) => (
+                <div key={item.label}>
                   <div className="flex items-baseline justify-between">
-                    <span className="text-[12px] text-body">{label}</span>
-                    <span className="tabular text-[11.5px] text-muted">{value}</span>
+                    <span className="text-[12px] text-body">{item.label}</span>
+                    <span className="tabular text-[11.5px] text-muted">{item.value}</span>
                   </div>
-                  <Progress className="mt-1.5" value={Number(pct)} max={100} label={`${label} ${value}`} />
+                  <Progress
+                    className="mt-1.5"
+                    value={item.pct}
+                    max={100}
+                    label={`${item.label} ${item.value}`}
+                  />
                 </div>
               ))}
             </div>
+            <p className="mt-3 border-t border-line pt-2.5 text-[11px] leading-relaxed text-muted">
+              分母为截至今天应完成的计划训练日；未来训练日与休息日不计入。
+            </p>
           </section>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test';
+import { planPayload } from './plan-fixture.mjs';
 
 const BASE = 'http://localhost:5173';
 const browser = await chromium.launch({ channel: 'msedge' });
@@ -52,6 +53,10 @@ async function run() {
   // ── 训练日：打卡 + 动作详情 + 替换 ───────────────────────────
   const now = new Date();
   const dayIndex = (now.getDay() + 6) % 7; // 今天的训练日
+  await page.evaluate(
+    (payload) => localStorage.setItem('fitpilot:workout-plans', JSON.stringify(payload)),
+    planPayload({ effectiveFrom: new Date().toISOString().slice(0, 10) }),
+  );
   await page.goto(`${BASE}/training/day/${dayIndex}`, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: '标记 杠铃深蹲 已完成' }).click();
   const progressText = await page.getByText(/1 \/ 5 动作/).first().isVisible();

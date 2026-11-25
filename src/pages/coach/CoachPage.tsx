@@ -38,7 +38,7 @@ function replyFor(text: string): { content: string; safety?: boolean; refs?: Mes
   }
   return {
     content:
-      '看得出你在稳定执行，这比单次练到力竭更重要。当前计划第 3 周，训练量比第 1 周高 16.5%，恢复指标（RPE 7.3）还在合理范围。建议先保持两周，等第 5 周减载后再评估是否加量。',
+      '看得出你在稳定执行，这比单次练到力竭更重要。当前计划正在按周推进，恢复指标还在合理范围。建议先保持两周，再评估是否加量。',
     refs: [
       { label: '训练量增幅', value: '+16.5%' },
       { label: '平均 RPE', value: '7.3' },
@@ -112,7 +112,7 @@ export default function CoachPage() {
               </span>
               <div>
                 <p className="text-[12.5px] font-medium text-ink">FitPilot 教练</p>
-                <p className="text-[10.5px] text-muted">基于第 3 周数据</p>
+                <p className="text-[10.5px] text-muted">基于最近训练数据</p>
               </div>
             </div>
             <Badge tone="neutral">非医疗建议</Badge>

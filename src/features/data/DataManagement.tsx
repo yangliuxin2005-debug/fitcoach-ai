@@ -17,6 +17,7 @@ import { useNutritionStore } from '@/stores/nutritionStore';
 import { useProfileStore } from '@/stores/profileStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useTrainingStore } from '@/stores/trainingStore';
+import { useWorkoutPlanStore } from '@/stores/workoutPlanStore';
 
 function downloadJson(data: unknown, name: string) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -40,6 +41,8 @@ export function DataManagement() {
   const replaceNutrition = useNutritionStore((state) => state.replace);
   const records = useTrainingStore((state) => state.records);
   const replaceTraining = useTrainingStore((state) => state.replace);
+  const plans = useWorkoutPlanStore((state) => state.plans);
+  const replacePlans = useWorkoutPlanStore((state) => state.replace);
   const showToast = useToastStore((state) => state.show);
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -48,7 +51,7 @@ export function DataManagement() {
   const [errors, setErrors] = useState<string[]>([]);
 
   const currentBackup = () =>
-    buildBackup({ profile, entries, targets, days, records });
+    buildBackup({ profile, entries, targets, days, records, plans });
 
   const exportNow = () => {
     downloadJson(currentBackup(), backupFileName());
@@ -96,6 +99,8 @@ export function DataManagement() {
       days: pending.nutrition.days,
     });
     replaceTraining(pending.training.records);
+    /* 旧数据包没有 workoutPlans 字段时，保留当前计划不动 */
+    if (pending.workoutPlans) replacePlans(pending.workoutPlans);
 
     showToast('数据已恢复');
     resetPending();
@@ -177,6 +182,10 @@ export function DataManagement() {
               <dd className="text-ink">
                 {summary.trainingDays} 天 / {summary.trainingSessions} 次
               </dd>
+            </div>
+            <div className="flex justify-between gap-2 sm:block">
+              <dt className="text-muted">训练计划</dt>
+              <dd className="text-ink">{summary.workoutPlans} 个版本</dd>
             </div>
           </dl>
 

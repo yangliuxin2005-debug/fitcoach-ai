@@ -1,16 +1,16 @@
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/cn';
 import { WEEKDAY_CN } from '@/lib/date';
-import type { WeekDay } from '@/mocks/selectors';
-import type { LogStatus } from '@/mocks/types';
+import type { DayStatus, WeekDay } from '@/domain/workoutSchedule';
 
-const statusText: Record<LogStatus, string> = {
+const statusText: Record<DayStatus, string> = {
   done: '已完成',
   missed: '未完成',
   skipped: '已跳过',
   today: '今天',
   upcoming: '未开始',
   rest: '休息日',
+  unplanned: '未安排',
 };
 
 function barTone(day: WeekDay) {
@@ -27,9 +27,9 @@ export function WeekStrip({ week }: { week: WeekDay[] }) {
       <ol className="grid grid-cols-7 gap-1 sm:gap-1.5">
         {week.map((day) => {
           const isToday = day.status === 'today';
-          const isRest = day.kind === 'rest';
+          const isRest = day.kind !== 'training';
           const dateNumber = day.date.getDate();
-          const label = isRest ? '恢复' : day.title;
+          const label = day.kind === 'rest' ? '恢复' : day.kind === 'unplanned' ? '未安排' : day.title;
           return (
             <li key={day.index}>
               <Link
@@ -63,9 +63,13 @@ export function WeekStrip({ week }: { week: WeekDay[] }) {
                   {label}
                 </span>
                 <span className="sr-only">
-                  {`，周${WEEKDAY_CN[day.index]} ${dateNumber} 日，${isRest ? '休息日' : day.title}，${
-                    day.completed ? '已完成' : statusText[day.status]
-                  }`}
+                  {`，周${WEEKDAY_CN[day.index]} ${dateNumber} 日，${
+                    day.kind === 'rest'
+                      ? '休息日'
+                      : day.kind === 'unplanned'
+                        ? '未安排'
+                        : day.title
+                  }，${day.completed ? '已完成' : statusText[day.status]}`}
                 </span>
                 <span
                   aria-hidden

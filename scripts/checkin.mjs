@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test';
+import { planPayload } from './plan-fixture.mjs';
 
 const BASE = 'http://localhost:5173';
 const STORAGE_KEY = 'fitpilot:training';
@@ -33,6 +34,10 @@ async function run() {
   // 干净的初始状态
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.evaluate(() => localStorage.clear());
+  await page.evaluate(
+    (payload) => localStorage.setItem('fitpilot:workout-plans', JSON.stringify(payload)),
+    planPayload({ effectiveFrom: today }),
+  );
   await page.goto(`${BASE}/training?view=calendar`, { waitUntil: 'networkidle' });
 
   // 1. 月份标题 = 当前月
@@ -269,6 +274,10 @@ async function run() {
   await ip.clock.setFixedTime(new Date(2026, 10, 25, 10, 0, 0));
   await ip.goto(`${BASE}/training/day/2`, { waitUntil: 'networkidle' });
   await ip.evaluate(() => localStorage.clear());
+  await ip.evaluate(
+    (payload) => localStorage.setItem('fitpilot:workout-plans', JSON.stringify(payload)),
+    planPayload({ effectiveFrom: '2026-11-25' }),
+  );
   await ip.reload({ waitUntil: 'networkidle' });
   await completeWorkout(ip);
   const novRecords = await readRecords(ip);

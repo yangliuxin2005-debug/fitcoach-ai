@@ -3,6 +3,7 @@ import { cn } from '@/lib/cn';
 import { primaryNav, secondaryNav, type NavItem } from '@/app/nav';
 import { GOAL_LABELS } from '@/domain/profile';
 import { useProfileStore } from '@/stores/profileStore';
+import { useWorkoutPlanStore } from '@/stores/workoutPlanStore';
 
 function NavRow({ item, compact }: { item: NavItem; compact?: boolean }) {
   const Icon = item.icon;
@@ -48,8 +49,10 @@ function NavRow({ item, compact }: { item: NavItem; compact?: boolean }) {
 
 export function SideNav() {
   const profile = useProfileStore((state) => state.profile);
+  const plans = useWorkoutPlanStore((state) => state.plans);
   const initials = profile.name.trim().slice(0, 1) || '你';
   const goalLabel = GOAL_LABELS[profile.goal];
+  const planVersion = plans.length ? Math.max(...plans.map((plan) => plan.version)) : null;
 
   return (
     <aside className="on-ink sticky top-0 hidden h-dvh w-[76px] shrink-0 flex-col border-r border-white/6 bg-ink px-3 py-5 md:flex lg:w-[232px] lg:px-4">
@@ -94,7 +97,9 @@ export function SideNav() {
               {profile.name.trim() || '未设置档案'}
             </span>
             <span className="mt-0.5 truncate text-[10.5px] text-ondark-muted">
-              {profile.updatedAt ? `${goalLabel} · 第 3 周` : '前往档案页填写'}
+              {profile.updatedAt
+                ? `${goalLabel}${planVersion ? ` · 计划 v${planVersion}` : ' · 未生成计划'}`
+                : '前往档案页填写'}
             </span>
           </span>
         </div>

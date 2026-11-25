@@ -4,7 +4,7 @@ import { buttonVariants } from '@/components/ui/Button';
 import { Tabs } from '@/components/ui/Tabs';
 import { CalendarView } from '@/features/checkin/CalendarView';
 import { PlanView } from '@/features/training/PlanView';
-import { planMeta } from '@/mocks/plan';
+import { useWorkoutPlanStore } from '@/stores/workoutPlanStore';
 
 type View = 'plan' | 'calendar';
 
@@ -16,6 +16,11 @@ const VIEWS: { value: View; label: string }[] = [
 export default function TrainingPlanPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view: View = searchParams.get('view') === 'calendar' ? 'calendar' : 'plan';
+  const plans = useWorkoutPlanStore((state) => state.plans);
+
+  const latest = plans.length
+    ? [...plans].sort((a, b) => a.version - b.version)[plans.length - 1]
+    : null;
 
   const setView = (next: View) => {
     setSearchParams(next === 'plan' ? {} : { view: next }, { replace: true });
@@ -24,15 +29,16 @@ export default function TrainingPlanPage() {
   return (
     <div>
       <PageHeader
-        meta={view === 'plan' ? `第 ${planMeta.week} / ${planMeta.totalWeeks} 周` : undefined}
-        title={view === 'plan' ? '增肌四分化' : '打卡日历'}
+        meta={view === 'plan' && latest ? `第 ${latest.version} 版 · ${latest.effectiveFrom} 生效` : undefined}
+        title={view === 'plan' ? (latest?.split ?? '训练计划') : '打卡日历'}
         description={
           view === 'plan'
-            ? planMeta.rationale
+            ? (latest?.rationale ??
+              '还没有训练计划。补全档案后，系统会按你的条件生成一份可执行的周计划。')
             : '每天都能记录是否完成训练；在训练日页面完成的训练会自动同步到这里。'
         }
         actions={
-          view === 'plan' ? (
+          view === 'plan' && latest ? (
             <Link to="/coach" className={buttonVariants({ variant: 'secondary' })}>
               让教练调整
             </Link>
@@ -49,11 +55,7 @@ export default function TrainingPlanPage() {
         className="mb-6"
       />
 
-      <div
-        role="tabpanel"
-        id={`training-panel-${view}`}
-        aria-labelledby={`training-tab-${view}`}
-      >
+      <div role="tabpanel" id={`training-panel-${view}`} aria-labelledby={`training-tab-${view}`}>
         {view === 'plan' ? <PlanView /> : <CalendarView />}
       </div>
     </div>
