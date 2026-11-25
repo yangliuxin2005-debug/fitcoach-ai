@@ -34,14 +34,63 @@ const fallback = memoryStorage();
 
 export function getSafeStorage(): Storage {
   try {
-    const probe = '__fitpilot_probe__';
-    window.localStorage.setItem(probe, '1');
-    window.localStorage.removeItem(probe);
+    if (typeof window === 'undefined' || !window.localStorage) return fallback;
     return window.localStorage;
   } catch {
     reportError('浏览器存储不可用，本次数据只保存在内存中');
     return fallback;
   }
+}
+
+/**
+ * 给 zustand persist 用的存储适配器。
+ * - 读取失败（隐私模式 / 被禁用）→ 内存兜底
+ * - 写入失败（配额不足）→ 保留内存副本 + 提示用户，不抛异常打断渲染
+ */
+export function createResilientStorage(): Storage {
+  const memory = memoryStorage();
+
+  const read = (operation: (storage: Storage) => string | null) => {
+    try {
+      return operation(getSafeStorage());
+    } catch {
+      return operation(memory);
+    }
+  };
+
+  return {
+    get length() {
+      try {
+        return getSafeStorage().length;
+      } catch {
+        return memory.length;
+      }
+    },
+    clear() {
+      try {
+        getSafeStorage().clear();
+      } catch {
+        memory.clear();
+      }
+    },
+    getItem: (key) => read((storage) => storage.getItem(key)),
+    key: (index) => read((storage) => storage.key(index)),
+    removeItem: (key) => {
+      try {
+        getSafeStorage().removeItem(key);
+      } catch {
+        memory.removeItem(key);
+      }
+    },
+    setItem: (key, value) => {
+      try {
+        getSafeStorage().setItem(key, value);
+      } catch (error) {
+        reportError('本地存储写入失败，最近的修改可能没有保存', error);
+        memory.setItem(key, value);
+      }
+    },
+  };
 }
 
 /** 把损坏的原始数据另存一份，避免恢复时丢失用户内容 */

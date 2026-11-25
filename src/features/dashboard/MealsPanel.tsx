@@ -1,74 +1,74 @@
 import { Link } from 'react-router-dom';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
+import { buttonVariants } from '@/components/ui/Button';
 import { Panel, PanelHeader } from '@/components/ui/Panel';
-import { meals, targets } from '@/mocks/nutrition';
-import type { MealMock } from '@/mocks/types';
+import { MEAL_LABELS, dayTotals, type DayLog, type NutritionTargets } from '@/domain/nutrition';
 
-export function MealsPanel({
-  loggedSlots,
-  onLog,
-}: {
-  loggedSlots: Set<MealMock['slot']>;
-  onLog: (slot: MealMock['slot']) => void;
-}) {
-  const kcal = meals
-    .filter((meal) => loggedSlots.has(meal.slot))
-    .reduce((sum, meal) => sum + meal.kcal, 0);
+export function MealsPanel({ day, targets }: { day: DayLog; targets: NutritionTargets | null }) {
+  const totals = dayTotals(day);
+  const hasAny = totals.items > 0;
 
   return (
     <Panel className="flex h-full flex-col">
       <PanelHeader
         title="今日饮食"
-        meta={`已记录 ${kcal.toLocaleString()} / ${targets.kcal.toLocaleString()} kcal`}
+        meta={hasAny ? `已记录 ${Math.round(totals.kcal)} kcal` : '还没有记录'}
         action={
           <Link
             to="/nutrition"
             className="rounded-tight text-[12px] font-medium text-signal hover:underline"
           >
-            查看计划
+            记录饮食
           </Link>
         }
       />
-      <ul className="divide-y divide-line">
-        {meals.map((meal) => {
-          const logged = loggedSlots.has(meal.slot);
-          return (
-            <li key={meal.slot} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-              <span className="w-10 shrink-0 tabular text-[11.5px] text-muted">{meal.time}</span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13.5px] text-ink">{meal.title}</p>
-                <p className="mt-0.5 truncate text-[11.5px] text-muted">{meal.items.join(' · ')}</p>
-              </div>
-              <span className="hidden shrink-0 tabular text-[12px] text-body sm:block">
-                {meal.kcal} kcal
-              </span>
-              {logged ? (
-                <Badge tone="signal" className="shrink-0">
-                  已记录
-                </Badge>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => onLog(meal.slot)}
-                  className="shrink-0"
-                  aria-label={`记录${meal.title}`}
-                >
-                  记录
-                </Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+
+      {hasAny ? (
+        <ul className="divide-y divide-line">
+          {day.meals.map((meal) => {
+            const kcal = meal.items.reduce((sum, item) => sum + item.kcal, 0);
+            const protein = meal.items.reduce((sum, item) => sum + item.proteinG, 0);
+
+            return (
+              <li key={meal.slot} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                <span className="w-9 shrink-0 text-[11.5px] text-muted">{MEAL_LABELS[meal.slot]}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13.5px] text-ink">
+                    {meal.items.length > 0
+                      ? meal.items.map((item) => item.name).join('、')
+                      : '未记录'}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11.5px] text-muted">
+                    {meal.items.length > 0
+                      ? `${meal.items.length} 项 · 蛋白 ${Math.round(protein)} g`
+                      : '这一餐还没有记录'}
+                  </p>
+                </div>
+                <span className="tabular shrink-0 text-[12px] text-body">{Math.round(kcal)} kcal</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center">
+          <p className="text-[13px] text-ink">今天还没有饮食记录</p>
+          <p className="text-[11.5px] text-muted">记录之后，这里会显示每餐的热量与蛋白。</p>
+          <Link to="/nutrition" className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+            去记录第一餐
+          </Link>
+        </div>
+      )}
+
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 sm:px-5">
-        <span className="text-[11.5px] text-muted">目标蛋白 158 g</span>
+        <span className="text-[11.5px] text-muted">
+          {targets
+            ? `目标 ${targets.kcal} kcal · 蛋白 ${targets.proteinG} g`
+            : '尚未设置每日目标'}
+        </span>
         <Link
           to="/nutrition"
           className="inline-flex h-11 items-center text-[11.5px] text-muted underline decoration-line-strong underline-offset-4 hover:text-ink sm:h-8"
         >
-          食物替换
+          查看饮食页
         </Link>
       </div>
     </Panel>

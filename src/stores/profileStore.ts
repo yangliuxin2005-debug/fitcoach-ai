@@ -6,7 +6,7 @@ import {
   type Profile,
   type ProfileErrors,
 } from '@/domain/profile';
-import { STORAGE_PREFIX, getSafeStorage, isRecord, quarantineRaw } from '@/lib/storage';
+import { STORAGE_PREFIX, createResilientStorage, isRecord, quarantineRaw } from '@/lib/storage';
 
 export const PROFILE_STORAGE_KEY = `${STORAGE_PREFIX}:profile`;
 const SCHEMA_VERSION = 1;
@@ -97,11 +97,14 @@ export const useProfileStore = create<ProfileStore>()(
     {
       name: PROFILE_STORAGE_KEY,
       version: SCHEMA_VERSION,
-      storage: createJSONStorage(getSafeStorage),
+      storage: createJSONStorage(createResilientStorage),
       partialize: (state) => ({ profile: state.profile }),
       migrate: (persisted, version) => {
         /* v1 为首个持久化版本；用 sanitize 兜住未知结构与字段漂移 */
-        if (version < 1) return { profile: sanitizeProfile(persisted) };
+        if (version < 1) {
+          const legacy = persisted as { profile?: unknown } | undefined;
+          return { profile: sanitizeProfile(legacy?.profile ?? persisted) };
+        }
         if (!isRecord(persisted) || !isRecord(persisted.profile)) {
           quarantineRaw('profile', persisted);
           return { profile: { ...emptyProfile } };

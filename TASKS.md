@@ -10,12 +10,12 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | **Phase 2.2 打卡系统定点审计完成，等待验收** |
-| 上一阶段 | Phase 2.1 训练打卡系统（已完成） |
-| 下一阶段 | Phase 2A · 档案/饮食接 store 与规则引擎 |
+| 当前阶段 | **Phase 2B 完成（个人数据中心与统一持久化），等待验收** |
+| 上一阶段 | Phase 2B.2 身体数据中心 |
+| 下一阶段 | 待定：Phase 3 AI / 或 Phase 2C 计划引擎 |
 | 最近更新 | 2026-11-25 |
 | 阻塞项 | 无 |
-| 验证命令 | `npm run check` / `npm run build` / `npm run test:unit` / `npm run test:checkin` / `npm run test:smoke` / `npm run test:ui` / `npm run test:a11y` |
+| 回滚点 | git tag `pre-phase-2b`（4ab39d0） |
 
 ---
 
@@ -183,6 +183,45 @@
 
 ---
 
+## Phase 2B.3 · 饮食管理（2026-11-25 完成）
+
+- [x] B3-01 `domain/nutrition.ts`：餐次/食物/目标模型、校验、汇总、饮水
+- [x] B3-02 `stores/nutritionStore.ts`：`fitpilot:nutrition` v1 + sanitize/migrate
+- [x] B3-03 `FoodDialog`：添加 / 编辑 / 删除（二次确认）
+- [x] B3-04 Nutrition 页接真实数据：日期切换、四餐、目标（建议值/自定义）、饮水、完成度
+- [x] B3-05 无目标时不显示虚假完成度，提供「按档案估算 / 手动设置」
+- [x] B3-06 Dashboard 饮食与饮水改为真实数据，空态引导
+- [x] B3-07 单测 +13（共 62），E2E `test:nutrition` 18 条
+
+## Phase 2B.4 · 数据导出与恢复（2026-11-25 完成）
+
+- [x] B4-01 `domain/backup.ts`：数据包 schema、构建、严格校验、摘要
+- [x] B4-02 训练记录整表替换 `replace()`（带结构清洗，不重复不丢失）
+- [x] B4-03 Profile 页新增「数据管理」：导出 JSON / 导入 JSON
+- [x] B4-04 导入前展示摘要 + 建议先备份 + 明示覆盖
+- [x] B4-05 事务式恢复：先校验全量，通过后才写入四个 store
+- [x] B4-06 非法文件 / 高版本数据明确拒绝且不改动现有数据
+- [x] B4-07 单测 +7（共 69），E2E `test:backup` 17 条 + `test:persistence` 8 条
+
+### Phase 2B 验收结果（真实运行）
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| 类型 + lint | `npm run check` | 通过，0 error / 0 warning |
+| 生产构建 | `npm run build` | 通过 |
+| 领域单测 | `npm run test:unit` | **69/69** |
+| 档案 | `npm run test:profile` | 14/14 |
+| 身体数据 | `npm run test:metrics` | 15/15 |
+| 饮食 | `npm run test:nutrition` | 18/18 |
+| 训练打卡 | `npm run test:checkin` | 40/40 |
+| 导出/导入 | `npm run test:backup` | 17/17 |
+| 持久化容错 | `npm run test:persistence` | 8/8 |
+| Phase 1 回归 | `npm run test:ui` | 22/22 |
+| 路由/溢出/控制台 | `npm run test:smoke` | 10 路由 × 3 视口 0 问题 |
+| 无障碍 | `npm run test:a11y` | 16/16 无违规 |
+
+---
+
 ## Phase 2A · 表单、状态与本地数据（下一步）
 
 - [ ] P2A-01 `domain/types.ts` 落地正式领域类型（替换 `mocks/types.ts`）
@@ -226,3 +265,7 @@
 | 2026-11-22 | Phase 1 完成：7 页 + 设计系统 + Mock + 3 套检查脚本；Onboarding/Settings 推迟 |
 | 2026-11-25 | Phase 2.1 完成：训练打卡系统（日历 + 持久化 + 训练日联动 + Dashboard 摘要） |
 | 2026-11-25 | Phase 2.2 完成：workoutId 唯一性定点审计，收敛 id 构造与撤销语义 |
+| 2026-11-25 | Phase 2B.1 完成：档案 store + 统一存储基础设施 |
+| 2026-11-25 | Phase 2B.2 完成：身体数据中心 + 真实数据进展页 |
+| 2026-11-25 | Phase 2B.3 完成：饮食 store + 真实饮食页 |
+| 2026-11-25 | Phase 2B.4 完成：数据导出/导入（事务式恢复）+ 持久化容错测试 |

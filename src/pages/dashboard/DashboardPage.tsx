@@ -10,31 +10,32 @@ import { TrainingOverview } from '@/features/dashboard/TrainingOverview';
 import { QuickActions } from '@/features/dashboard/QuickActions';
 import { MetricEntryDialog } from '@/features/metrics/MetricEntryDialog';
 import { buildWeek, todayDay, weekStats } from '@/mocks/selectors';
-import { meals } from '@/mocks/nutrition';
 import { planMeta } from '@/mocks/plan';
 import { formatFullDate } from '@/lib/date';
+import { toDateKey } from '@/domain/dateKey';
 import { monthStats } from '@/domain/training';
 import { changeSinceDays, dailyLatestWeights, latestWeight } from '@/domain/bodyMetrics';
+import { dayOf, dayTotals } from '@/domain/nutrition';
 import { useBodyMetricsStore } from '@/stores/bodyMetricsStore';
+import { useNutritionStore } from '@/stores/nutritionStore';
 import { useTrainingStore } from '@/stores/trainingStore';
-import type { MealMock } from '@/mocks/types';
 
 export default function DashboardPage() {
   const records = useTrainingStore((state) => state.records);
   const entries = useBodyMetricsStore((state) => state.entries);
+  const days = useNutritionStore((state) => state.days);
+  const targets = useNutritionStore((state) => state.targets);
+  const setWater = useNutritionStore((state) => state.setWater);
+
   const week = useMemo(() => buildWeek(undefined, records), [records]);
   const today = todayDay(week);
   const stats = weekStats(week);
 
-  const [waterMl, setWaterMl] = useState(1400);
-  const [loggedSlots, setLoggedSlots] = useState<Set<MealMock['slot']>>(
-    () => new Set(meals.filter((meal) => meal.logged).map((meal) => meal.slot)),
-  );
-  const [weightOpen, setWeightOpen] = useState(false);
+  const todayDate = toDateKey(new Date());
+  const day = dayOf(days, todayDate);
+  const totals = useMemo(() => dayTotals(day), [day]);
 
-  const consumed = meals.filter((meal) => loggedSlots.has(meal.slot));
-  const kcal = consumed.reduce((sum, meal) => sum + meal.kcal, 0);
-  const protein = consumed.reduce((sum, meal) => sum + meal.protein, 0);
+  const [weightOpen, setWeightOpen] = useState(false);
 
   const latest = useMemo(() => latestWeight(entries), [entries]);
   const weightDelta = useMemo(() => changeSinceDays(entries, 30), [entries]);
@@ -42,10 +43,6 @@ export default function DashboardPage() {
     () => dailyLatestWeights(entries).slice(-21).map((point) => point.value),
     [entries],
   );
-
-  const logMeal = (slot: MealMock['slot']) => {
-    setLoggedSlots((prev) => new Set(prev).add(slot));
-  };
 
   const openWeight = () => setWeightOpen(true);
 
@@ -81,20 +78,24 @@ export default function DashboardPage() {
 
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-5">
           <DailySummaryPanel
-            kcal={kcal}
-            protein={protein}
-            waterMl={waterMl}
+            kcal={totals.kcal}
+            protein={totals.proteinG}
+            carbs={totals.carbsG}
+            waterMl={day.waterMl}
+            targets={targets}
             weight={latest ? latest.value : null}
             weightDelta={weightDelta}
             weightSeries={weightSpark}
-            onWater={(delta) => setWaterMl((prev) => Math.min(4000, Math.max(0, prev + delta)))}
+            onWater={(delta) =>
+              setWater(todayDate, Math.min(8000, Math.max(0, day.waterMl + delta)))
+            }
             onOpenWeight={openWeight}
           />
           <QuickActions onWeight={openWeight} />
         </div>
 
         <div className="min-w-0 lg:col-span-7">
-          <MealsPanel loggedSlots={loggedSlots} onLog={logMeal} />
+          <MealsPanel day={day} targets={targets} />
         </div>
 
         <div className="min-w-0 lg:col-span-5">

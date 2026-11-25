@@ -7,6 +7,7 @@ import { Field, Input, Select } from '@/components/ui/Field';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { ToggleChip } from '@/components/ui/ToggleChip';
 import { ProfileSummary } from '@/features/profile/ProfileSummary';
+import { DataManagement } from '@/features/data/DataManagement';
 import {
   ACTIVITY_LABELS,
   DIET_LABELS,
@@ -526,6 +527,8 @@ export default function ProfilePage() {
           </div>
         </form>
       </div>
+
+      <DataManagement />
 
       <Dialog open={resetOpen} onOpenChange={setResetOpen}>
         <DialogContent

@@ -10,7 +10,7 @@ import {
   type MetricInput,
 } from '@/domain/bodyMetrics';
 import { isDateKey } from '@/domain/dateKey';
-import { STORAGE_PREFIX, getSafeStorage, isRecord, quarantineRaw } from '@/lib/storage';
+import { STORAGE_PREFIX, createResilientStorage, isRecord, quarantineRaw } from '@/lib/storage';
 
 export const METRICS_STORAGE_KEY = `${STORAGE_PREFIX}:metrics`;
 const SCHEMA_VERSION = 1;
@@ -83,7 +83,7 @@ export const useBodyMetricsStore = create<BodyMetricsStore>()(
     {
       name: METRICS_STORAGE_KEY,
       version: SCHEMA_VERSION,
-      storage: createJSONStorage(getSafeStorage),
+      storage: createJSONStorage(createResilientStorage),
       partialize: (state) => ({ entries: state.entries }),
       migrate: (persisted, version) => {
         if (version < 1) return { entries: sanitizeEntries((persisted as { entries?: unknown })?.entries) };

@@ -10,19 +10,23 @@ const errors = [];
 page.on('pageerror', (error) => errors.push(String(error)));
 
 async function run() {
-  // ── Dashboard: 饮水 ───────────────────────────────────────────
+  // ── Dashboard: 饮水（写入饮食 store） ─────────────────────────
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
-  const water = page.locator('p:has-text("/ 2.8 L")').first();
-  const before = (await water.textContent())?.trim();
+  const water = page.getByTestId('water-total').or(page.locator('p:has-text("饮水")')).first();
+  const before = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('fitpilot:nutrition') ?? '{"state":{"days":{}}}').state.days,
+  );
   await page.getByRole('button', { name: '添加饮水 250 ml' }).click();
-  const after = (await water.textContent())?.trim();
-  check('饮水 +250 ml 更新数值', before !== after, `${before} → ${after}`);
+  await page.waitForTimeout(200);
+  const after = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('fitpilot:nutrition') ?? '{"state":{"days":{}}}').state.days,
+  );
+  check('饮水 +250 ml 写入饮食 store', JSON.stringify(before) !== JSON.stringify(after), 'ok');
 
-  // ── Dashboard: 记录晚餐 → 热量重算 ────────────────────────────
-  await page.getByRole('button', { name: '记录三文鱼红薯' }).click();
-  const kcalBar = page.getByRole('progressbar', { name: /热量/ }).first();
-  const kcalNow = await kcalBar.getAttribute('aria-valuenow');
-  check('记录晚餐后热量变为 2480', kcalNow === '2480', `aria-valuenow=${kcalNow}`);
+  // ── Dashboard: 空态提示（不显示虚假餐食） ─────────────────────
+  const emptyMeals = await page.getByText('今天还没有饮食记录').isVisible();
+  check('没有饮食记录时显示空态', emptyMeals);
+  void water;
 
   // ── Dashboard: 体重记录（写入身体数据 store） ─────────────────
   await page.getByRole('button', { name: '记录', exact: true }).click();
@@ -41,7 +45,7 @@ async function run() {
   check('保存后弹窗关闭', dialogClosed);
 
   // ── Dashboard: 快捷操作跳转 ──────────────────────────────────
-  await page.getByRole('link', { name: /记录饮食/ }).click();
+  await page.getByRole('link', { name: '记录饮食' }).first().click();
   await page.waitForURL('**/nutrition');
   check('快捷操作跳转到饮食页', page.url().endsWith('/nutrition'));
 
@@ -81,18 +85,27 @@ async function run() {
   const done = await page.getByRole('button', { name: '撤销完成' }).isVisible();
   check('完成训练后显示「已完成」', done);
 
-  // ── 饮食页：记录晚餐 ─────────────────────────────────────────
+  // ── 饮食页：目标 + 添加食物 → 汇总更新 ───────────────────────
   await page.goto(`${BASE}/nutrition`, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: '记录', exact: true }).click();
-  const intakeBar = page.getByRole('progressbar', { name: /已摄入/ }).first();
-  const intakeNow = await intakeBar.getAttribute('aria-valuenow');
-  check('点击记录后摄入热量变为 2480', intakeNow === '2480', `aria-valuenow=${intakeNow}`);
+  const targetsCta = await page.getByText('还没有设置每日营养目标').isVisible();
+  check('无目标时显示引导而不是假数据', targetsCta);
 
-  // ── 饮食页：换一餐 ───────────────────────────────────────────
-  await page.getByRole('button', { name: '换一餐' }).first().click();
-  await page.getByRole('button', { name: /牛肉藜麦碗/ }).click();
-  const overrideBadge = await page.getByText('已替换').first().isVisible();
-  check('替换餐单后出现「已替换」', overrideBadge);
+  await page.getByRole('button', { name: '手动设置' }).click();
+  await page.getByRole('dialog').getByLabel('热量').fill('2200');
+  await page.getByRole('dialog').getByRole('button', { name: '保存目标' }).click();
+  await page.waitForTimeout(300);
+
+  const meal = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: '早餐', exact: true }) })
+    .last();
+  await meal.getByRole('button', { name: '添加' }).click();
+  await page.getByRole('dialog').getByLabel('食物名称').fill('燕麦');
+  await page.getByRole('dialog').getByLabel('热量').fill('220');
+  await page.getByRole('dialog').getByRole('button', { name: '添加' }).click();
+  await page.waitForTimeout(300);
+  const intake = await page.getByTestId('kcal-total').textContent();
+  check('添加食物后当日合计更新', intake?.replace(/,/g, '') === '220', intake ?? '');
 
   // ── 进度页：切换时间范围 ─────────────────────────────────────
   await page.goto(`${BASE}/progress`, { waitUntil: 'networkidle' });

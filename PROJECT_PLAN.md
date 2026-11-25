@@ -1100,3 +1100,63 @@ interface TrainingDayRecord {
 
 **验证**：单元测试新增 6 条（id 结构、跨周双实例、同日重复、撤销隔离、同日他项保留、撤销不存在实例），E2E 新增 7 条（用 Playwright 时钟把时间固定在 11-25 与 12-02，真实跑完两轮训练并检查 localStorage 中的两条实例）。
 
+---
+
+## 附录 C · Phase 2B：个人数据中心与统一持久化（2026-11-25）
+
+### C.1 四个相互独立的 Store
+
+| Store | 存储键 | 内容 | schemaVersion |
+| --- | --- | --- | --- |
+| `profileStore` | `fitpilot:profile` | 档案（不含体重） | 1 |
+| `bodyMetricsStore` | `fitpilot:metrics` | 体重与围度记录 | 1 |
+| `nutritionStore` | `fitpilot:nutrition` | 每日目标 + 餐食/饮水 | 1 |
+| `trainingStore` | `fitpilot:training` | 训练打卡（Phase 2.1，结构未变） | 1 |
+
+没有合并成单一巨型 store：每个模块独立演化、独立迁移，导入导出时再组合。
+
+### C.2 数据边界
+
+- **体重只存在于 `bodyMetrics`**。档案不再保存体重，展示值一律取「每天最后一次有效体重」；无记录时显示「未记录」，不生成数字。
+- **营养目标**：可手动设置（`source: 'manual'`），也可按档案 + 最新体重估算（`source: 'estimated'`，界面标注「建议值」）。估算公式为 Mifflin-St Jeor × 活动系数 × 目标修正，热量有 1200/1500 kcal 下限。
+- **饮食记录**只保存用户实际录入的食物，不做食物库推断，不伪造营养数值。
+- **训练记录**沿用 Phase 2.1 的实例级 `workoutId`，结构零改动。
+
+### C.3 统一持久化机制
+
+`src/lib/storage/index.ts` 提供：
+
+1. `createResilientStorage()`：zustand persist 的存储适配器。读取失败回退内存；写入失败（配额/权限）保留内存副本并通过 toast 提示，不抛异常。
+2. `quarantineRaw()`：解析失败或结构非法时，把原始字符串另存到 `fitpilot:corrupt:<name>:<ts>`，再回退默认值——不静默丢数据。
+3. `usePersistHydrated()`：首次加载状态，页面在 hydration 完成前渲染骨架屏。
+
+各 store 的 `migrate` 逐版本升级；`onRehydrateStorage` 兜底清洗「版本号相同但结构被改坏」的数据。
+
+### C.4 数据导出 / 导入
+
+数据包：
+
+```json
+{
+  "application": "fitpilot-ai",
+  "schemaVersion": 1,
+  "exportedAt": "ISO",
+  "profile": { },
+  "bodyMetrics": { "entries": [] },
+  "nutrition": { "targets": {}, "days": {} },
+  "training": { "records": {} }
+}
+```
+
+导入流程（事务式）：读取文件 → JSON 解析 → `validateBackup` 全量结构校验（应用标识、版本、每个分区、日期键真实性、训练场次来源）→ 展示摘要（档案有无 / 身体数据条数 / 饮食天数与项目数 / 训练天数与次数）→ 建议先导出当前数据 → 用户确认 → 一次性写入四个 store。
+
+失败路径：解析失败、非本应用、版本过高、结构缺失、日期非法，全部在写入前拒绝，并明确提示「当前数据没有被修改」。
+
+### C.5 已知限制
+
+1. 训练计划仍是静态模板（`mocks/plan.ts`），「本周完成 x/y」中的计划数来自模板，不会随档案变化。
+2. 营养目标估算只是通用建议值，未做医学/营养学审核。
+3. 食物没有内置营养库，全部依赖手动填写（这是刻意的，避免伪造精度）。
+4. 数据仅在本机 localStorage，多设备需要手动导出/导入。
+5. 导入为覆盖式恢复，不支持按记录合并。
+

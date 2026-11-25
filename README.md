@@ -2,9 +2,9 @@
 
 私人 AI 健身教练 + 饮食管理 + 数据追踪（Web）。
 
-当前状态：**Phase 2.1 完成 —— 7 个页面 + 训练打卡系统（本地持久化），尚无真实 AI 与后端。**
+当前状态：**Phase 2B 完成 —— 档案 / 身体数据 / 饮食 / 训练四个模块本地持久化，支持 JSON 导出与恢复；尚无真实 AI 与后端。**
 
-技术栈：Vite 8 · React 19 · TypeScript 6 · Tailwind 4 · React Router 7 · Recharts 3 · Lucide · Radix Dialog。
+技术栈：Vite 8 · React 19 · TypeScript 6 · Tailwind 4 · React Router 7 · Recharts 3 · Lucide · Radix Dialog · Zustand。
 
 ## 文档
 
@@ -23,21 +23,39 @@ npm run check      # tsc --noEmit && eslint .
 ## 质量检查（需先起 dev server）
 
 ```bash
-npm run test:unit     # vitest：领域层纯函数（日期/统计/规则）
-npm run test:checkin  # 打卡系统 E2E：33 条断言
-npm run test:smoke    # 10 条路由 × 3 种视口：溢出检测 + 控制台错误
-npm run test:ui       # Phase 1 交互回归：21 条断言
-npm run test:a11y     # axe-core：WCAG 2.1 A/AA，8 条路由 × 2 种视口
+npm run test:unit         # vitest：领域层纯函数（日期/统计/规则/校验）
+npm run test:profile      # 档案：校验 / 持久化 / 清空 / 损坏恢复
+npm run test:metrics      # 身体数据：增删改 / 同日多次 / 图表 / 范围
+npm run test:nutrition    # 饮食：目标 / 食物 CRUD / 汇总 / 饮水 / 日期隔离
+npm run test:checkin      # 训练打卡：跨周实例 / 撤销 / 375px
+npm run test:backup       # 导出 / 导入 / 非法文件 / 版本拒绝
+npm run test:persistence  # 迁移 / 损坏数据 / 配额异常 / 存储键隔离
+npm run test:smoke        # 10 条路由 × 3 种视口：溢出检测 + 控制台错误
+npm run test:ui           # Phase 1 交互回归：22 条断言
+npm run test:a11y         # axe-core：WCAG 2.1 A/AA，8 条路由 × 2 种视口
 ```
+
+## 本地数据
+
+| 键 | 内容 |
+| --- | --- |
+| `fitpilot:profile` | 个人档案（不含体重） |
+| `fitpilot:metrics` | 体重与围度记录 |
+| `fitpilot:nutrition` | 每日目标 + 餐食/饮水 |
+| `fitpilot:training` | 训练打卡记录 |
+
+每个 store 独立 `schemaVersion` 与迁移；写入失败或数据损坏时有兜底（原始数据会另存到 `fitpilot:corrupt:*`）。
+完整数据可在「档案 → 数据管理」导出/导入 JSON。
 
 脚本通过 Playwright 驱动本机已安装的 Edge（`channel: 'msedge'`），不需要额外下载浏览器。
 截图输出到 `../.shots/`（不在仓库内）。
 
 ## 目录约定
 
-- `src/domain/` — 纯函数领域层（`training.ts` 为打卡系统的全部规则），不依赖 React 与存储。
-- `src/stores/` — Zustand + persist（`trainingStore` 持久化到 `fitpilot:training`，schemaVersion 1）。
-- `src/mocks/` — 未接入真实数据的演示内容（计划模板、餐单、历史图表）；打卡数据已不再是 mock。
+- `src/domain/` — 纯函数领域层：`profile` / `bodyMetrics` / `nutrition` / `training` / `backup` / `dateKey`，不依赖 React 与存储。
+- `src/stores/` — Zustand + persist，每个业务模块一个 store，独立 storage key 与 schemaVersion。
+- `src/lib/storage/` — 持久化基础设施：容错存储、损坏数据隔离、hydration hook。
+- `src/mocks/` — 仅剩计划模板、动作库、教练演示对话；档案/饮食/身体数据不再使用 mock。
 - `src/features/*` — 页面私有组合件，跨页复用才上移到 `src/components/`。
 
 ## Agent Skills

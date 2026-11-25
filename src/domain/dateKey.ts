@@ -35,6 +35,10 @@ export function diffDays(a: string, b: string): number {
   return Math.round((end - start) / 86400000);
 }
 
+/** 校验真实存在的本地日期（拒绝 2026-13-01、2026-02-30 这类值） */
 export function isDateKey(value: unknown): value is string {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
