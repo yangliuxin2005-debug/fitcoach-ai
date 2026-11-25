@@ -19,7 +19,7 @@ interface TrainingStore {
   add: (date: string, input: NewSessionInput) => SessionResult;
   update: (date: string, sessionId: string, patch: SessionPatch) => SessionResult;
   remove: (date: string, sessionId: string) => SessionResult;
-  removeByWorkout: (date: string, workoutId: string) => SessionResult;
+  removeByWorkout: (workoutId: string) => SessionResult;
 }
 
 export const useTrainingStore = create<TrainingStore>()(
@@ -45,8 +45,8 @@ export const useTrainingStore = create<TrainingStore>()(
         return result;
       },
 
-      removeByWorkout: (date, workoutId) => {
-        const result = removeWorkoutSession(get().records, date, workoutId);
+      removeByWorkout: (workoutId) => {
+        const result = removeWorkoutSession(get().records, workoutId);
         if (result.ok) set({ records: result.records });
         return result;
       },

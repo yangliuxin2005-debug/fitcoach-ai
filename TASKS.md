@@ -10,8 +10,8 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | **Phase 2.1 训练打卡系统完成，等待验收** |
-| 上一阶段 | Phase 1 前端与设计系统（已完成） |
+| 当前阶段 | **Phase 2.2 打卡系统定点审计完成，等待验收** |
+| 上一阶段 | Phase 2.1 训练打卡系统（已完成） |
 | 下一阶段 | Phase 2A · 档案/饮食接 store 与规则引擎 |
 | 最近更新 | 2026-11-25 |
 | 阻塞项 | 无 |
@@ -113,6 +113,30 @@
 
 ---
 
+## Phase 2.2 · 打卡系统定点审计：workoutId 唯一性（2026-11-25 完成）
+
+- [x] A-01 审计 `domain/training.ts` / `stores/trainingStore.ts` / `WorkoutDayPage.tsx` 的 id 构造、去重与撤销路径
+- [x] A-02 确认 id 为实例级（`plan-<date>-<slot>`），修复前 5 个验收场景已全部通过
+- [x] A-03 收敛 id 构造到领域层 `makeWorkoutId(date, dayIndex)`
+- [x] A-04 撤销改为按 workoutId 全局定位（消除「全局去重 + 按日期删除」的不一致）
+- [x] A-05 单元测试 +6（共 21）
+- [x] A-06 E2E +7（时钟固定 11-25 / 12-02，共 40）
+- [x] A-07 全量回归
+
+### Phase 2.2 验收结果（真实运行）
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| 类型 + lint | `npm run check` | 通过，0 error / 0 warning |
+| 生产构建 | `npm run build` | 通过 |
+| 领域单测 | `npm run test:unit` | 21/21 |
+| 打卡 E2E | `npm run test:checkin` | 40/40 |
+| Phase 1 交互回归 | `npm run test:ui` | 21/21 |
+| 路由/溢出/控制台 | `npm run test:smoke` | 10 路由 × 3 视口 0 问题 |
+| 无障碍 | `npm run test:a11y` | 16/16 无违规 |
+
+---
+
 ## Phase 2A · 表单、状态与本地数据（下一步）
 
 - [ ] P2A-01 `domain/types.ts` 落地正式领域类型（替换 `mocks/types.ts`）
@@ -155,3 +179,4 @@
 | 2026-11-22 | 创建文档；Phase 0 完成 |
 | 2026-11-22 | Phase 1 完成：7 页 + 设计系统 + Mock + 3 套检查脚本；Onboarding/Settings 推迟 |
 | 2026-11-25 | Phase 2.1 完成：训练打卡系统（日历 + 持久化 + 训练日联动 + Dashboard 摘要） |
+| 2026-11-25 | Phase 2.2 完成：workoutId 唯一性定点审计，收敛 id 构造与撤销语义 |

@@ -5,6 +5,7 @@ import {
   daysInMonth,
   findSessionByWorkoutId,
   isFutureDate,
+  makeWorkoutId,
   monthStats,
   parseDateKey,
   removeSession,
@@ -148,7 +149,7 @@ describe('写操作规则', () => {
     expect(blocked.ok).toBe(false);
     if (!blocked.ok) expect(blocked.reason).toBe('plan_linked');
 
-    const removed = removeWorkoutSession(added.records, '2026-11-20', 'plan-y');
+    const removed = removeWorkoutSession(added.records, 'plan-y');
     expect(removed.ok).toBe(true);
     expect(removed.records['2026-11-20']).toBeUndefined();
   });
@@ -188,5 +189,91 @@ describe('写操作规则', () => {
     const found = findSessionByWorkoutId(added.records, 'plan-z');
     expect(found?.date).toBe('2026-11-19');
     expect(findSessionByWorkoutId(added.records, 'missing')).toBeNull();
+  });
+});
+
+/**
+ * 定点业务审计：workoutId 必须是「计划实例」而不是「训练模板」。
+ * 同一模板在不同周 = 两个实例，都应能保存；同一天同一实例 = 同一 id，必须去重。
+ */
+describe('计划实例唯一性（workoutId 是实例而非模板）', () => {
+  const NOV_25 = '2026-11-25';
+  const DEC_02 = '2026-12-02';
+  const novNow = new Date(2026, 10, 25, 10, 0, 0);
+  const decNow = new Date(2026, 11, 2, 10, 0, 0);
+
+  const completeDay = (records: TrainingRecords, date: string, now: Date) =>
+    addSession(
+      records,
+      date,
+      {
+        source: 'workout-plan',
+        workoutId: makeWorkoutId(date, 2),
+        activityType: 'strength',
+        activityName: '下肢',
+      },
+      now,
+    );
+
+  it('workoutId 由「日期 + 槽位」组成，不同日期必然不同', () => {
+    expect(makeWorkoutId(NOV_25, 2)).toBe('plan-2026-11-25-2');
+    expect(makeWorkoutId(DEC_02, 2)).toBe('plan-2026-12-02-2');
+    expect(makeWorkoutId(NOV_25, 2)).not.toBe(makeWorkoutId(DEC_02, 2));
+    // 模板槽位相同，但实例 id 不同 —— 这正是模板与实例的区分
+    expect(makeWorkoutId(NOV_25, 2).endsWith('-2')).toBe(true);
+    expect(makeWorkoutId(DEC_02, 2).endsWith('-2')).toBe(true);
+  });
+
+  it('场景 1–3：11-25 与 12-02 完成同一模板，两条都保存成功', () => {
+    const first = completeDay({}, NOV_25, novNow);
+    expect(first.ok).toBe(true);
+
+    const second = completeDay(first.records, DEC_02, decNow);
+    expect(second.ok).toBe(true);
+
+    expect(second.records[NOV_25].sessions).toHaveLength(1);
+    expect(second.records[DEC_02].sessions).toHaveLength(1);
+    expect(monthStats(second.records, 2026, 10).planSessions).toBe(1);
+    expect(monthStats(second.records, 2026, 11).planSessions).toBe(1);
+    expect(findSessionByWorkoutId(second.records, makeWorkoutId(NOV_25, 2))?.date).toBe(NOV_25);
+    expect(findSessionByWorkoutId(second.records, makeWorkoutId(DEC_02, 2))?.date).toBe(DEC_02);
+  });
+
+  it('场景 4：同一天同一实例重复提交被阻止', () => {
+    const first = completeDay({}, NOV_25, novNow);
+    const duplicate = completeDay(first.records, NOV_25, novNow);
+
+    expect(duplicate.ok).toBe(false);
+    if (!duplicate.ok) expect(duplicate.reason).toBe('duplicate_workout');
+    expect(duplicate.records[NOV_25].sessions).toHaveLength(1);
+  });
+
+  it('场景 5：撤销 12-02 不影响 11-25 的记录', () => {
+    const first = completeDay({}, NOV_25, novNow);
+    const both = completeDay(first.records, DEC_02, decNow);
+
+    const undone = removeWorkoutSession(both.records, makeWorkoutId(DEC_02, 2));
+    expect(undone.ok).toBe(true);
+    expect(undone.records[DEC_02]).toBeUndefined();
+    expect(undone.records[NOV_25].sessions).toHaveLength(1);
+    expect(findSessionByWorkoutId(undone.records, makeWorkoutId(NOV_25, 2))?.date).toBe(NOV_25);
+  });
+
+  it('撤销只删除匹配实例，同一天的其他训练保留', () => {
+    const plan = completeDay({}, NOV_25, novNow);
+    const withManual = addSession(plan.records, NOV_25, { activityType: 'run' }, novNow);
+
+    const undone = removeWorkoutSession(withManual.records, makeWorkoutId(NOV_25, 2));
+    expect(undone.ok).toBe(true);
+    expect(undone.records[NOV_25].sessions).toHaveLength(1);
+    expect(undone.records[NOV_25].sessions[0].source).toBe('manual');
+  });
+
+  it('撤销不存在的实例返回 not_found，且不修改记录', () => {
+    const first = completeDay({}, NOV_25, novNow);
+    const result = removeWorkoutSession(first.records, makeWorkoutId(DEC_02, 2));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toBe('not_found');
+    expect(result.records[NOV_25].sessions).toHaveLength(1);
   });
 });

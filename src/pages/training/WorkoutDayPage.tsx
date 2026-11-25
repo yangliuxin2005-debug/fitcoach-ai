@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/Field';
 import { ExerciseDetailDialog } from '@/features/workout/ExerciseDetailDialog';
 import { cn } from '@/lib/cn';
 import { WEEKDAY_CN, formatMonthDay } from '@/lib/date';
-import { findSessionByWorkoutId, toDateKey, todayKey } from '@/domain/training';
+import { findSessionByWorkoutId, makeWorkoutId, toDateKey, todayKey } from '@/domain/training';
 import { useToastStore } from '@/stores/toastStore';
 import { useTrainingStore } from '@/stores/trainingStore';
 import { buildWeek } from '@/mocks/selectors';
@@ -42,7 +42,7 @@ export default function WorkoutDayPage() {
   const [notes, setNotes] = useState('');
 
   const dateKey = day ? toDateKey(day.date) : '';
-  const workoutId = day ? `plan-${dateKey}-${day.index}` : '';
+  const workoutId = day ? makeWorkoutId(dateKey, day.index) : '';
   const completed = day ? Boolean(findSessionByWorkoutId(records, workoutId)) : false;
   const isFuture = Boolean(day) && dateKey > todayKey();
 
@@ -69,7 +69,7 @@ export default function WorkoutDayPage() {
   };
 
   const handleUndo = () => {
-    const result = removeByWorkout(dateKey, workoutId);
+    const result = removeByWorkout(workoutId);
     if (result.ok) showToast('已撤销完成记录');
   };
 

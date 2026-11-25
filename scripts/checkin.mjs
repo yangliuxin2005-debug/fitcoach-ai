@@ -250,6 +250,70 @@ async function run() {
   const mobileScroll = await mpage.evaluate(() => document.documentElement.scrollWidth);
   check('打开弹窗后仍无横向溢出', mobileScroll === 375, String(mobileScroll));
   await mobile.close();
+
+  // 18. 计划实例唯一性：同一模板跨周可分别完成，撤销互不影响（用时钟模拟 11-25 / 12-02）
+  const inst = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'zh-CN' });
+  const ip = await inst.newPage();
+  const readRecords = (pg) =>
+    pg.evaluate((key) => {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw).state.records : {};
+    }, STORAGE_KEY);
+  const completeWorkout = async (pg) => {
+    await pg.getByRole('button', { name: /^标记 / }).first().click();
+    await pg.getByRole('button', { name: '完成训练' }).click();
+    await pg.getByRole('dialog').getByRole('button', { name: '保存记录' }).click();
+    await pg.getByRole('button', { name: '撤销完成' }).waitFor({ timeout: 3000 });
+  };
+
+  await ip.clock.setFixedTime(new Date(2026, 10, 25, 10, 0, 0));
+  await ip.goto(`${BASE}/training/day/2`, { waitUntil: 'networkidle' });
+  await ip.evaluate(() => localStorage.clear());
+  await ip.reload({ waitUntil: 'networkidle' });
+  await completeWorkout(ip);
+  const novRecords = await readRecords(ip);
+  const novSession = novRecords['2026-11-25']?.sessions?.[0];
+  check(
+    '11-25 完成计划训练，写入实例 id',
+    novSession?.workoutId === 'plan-2026-11-25-2',
+    JSON.stringify(novSession?.workoutId ?? null),
+  );
+
+  await ip.clock.setFixedTime(new Date(2026, 11, 2, 10, 0, 0));
+  await ip.reload({ waitUntil: 'networkidle' });
+  await completeWorkout(ip);
+  const decRecords = await readRecords(ip);
+  check(
+    '12-02 同一模板可再次完成',
+    Boolean(decRecords['2026-11-25']) && Boolean(decRecords['2026-12-02']),
+    Object.keys(decRecords).join(','),
+  );
+  check(
+    '两条记录使用不同的实例 id',
+    decRecords['2026-12-02']?.sessions?.[0]?.workoutId === 'plan-2026-12-02-2' &&
+      decRecords['2026-11-25']?.sessions?.[0]?.workoutId === 'plan-2026-11-25-2',
+    `${decRecords['2026-11-25']?.sessions?.[0]?.workoutId} / ${decRecords['2026-12-02']?.sessions?.[0]?.workoutId}`,
+  );
+  check(
+    '完成 12-02 不改变 11-25 的记录',
+    decRecords['2026-11-25']?.sessions?.length === 1,
+    String(decRecords['2026-11-25']?.sessions?.length),
+  );
+
+  await ip.getByRole('button', { name: '撤销完成' }).click();
+  await ip.waitForTimeout(400);
+  const afterInstanceUndo = await readRecords(ip);
+  check('撤销 12-02 后该日记录消失', afterInstanceUndo['2026-12-02'] === undefined);
+  check(
+    '撤销 12-02 不影响 11-25',
+    afterInstanceUndo['2026-11-25']?.sessions?.length === 1,
+    String(afterInstanceUndo['2026-11-25']?.sessions?.length),
+  );
+  check(
+    '撤销后页面回到可完成状态',
+    await ip.getByRole('button', { name: '完成训练' }).isVisible(),
+  );
+  await inst.close();
 }
 
 await run();

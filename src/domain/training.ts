@@ -160,6 +160,16 @@ export function sessionsOn(records: TrainingRecords, date: string): TrainingSess
   return records[date]?.sessions ?? [];
 }
 
+/**
+ * 计划训练的实例标识：日期 + 当日槽位（0–6）。
+ * 同一天同一槽位 = 同一个实例（用于防重复提交）；
+ * 不同周的同槽位 = 不同实例（用于允许每周重复完成同一模板）。
+ * 只能在领域层构造，避免调用方写出模板级的 id。
+ */
+export function makeWorkoutId(date: string, dayIndex: number): string {
+  return `plan-${date}-${dayIndex}`;
+}
+
 export function findSessionByWorkoutId(
   records: TrainingRecords,
   workoutId: string,
@@ -275,16 +285,20 @@ export function removeSession(
   return { ok: true, records: withSessions(records, date, remaining) };
 }
 
-/** 训练日页面撤销完成时使用：按 workoutId 精确移除 */
+/**
+ * 训练日页面撤销完成时使用。
+ * workoutId 全局唯一，因此在全部记录中定位后移除——即使该实例被写到了与预期不同的日期，
+ * 也不会出现「页面显示已完成、撤销却找不到」的死锁。
+ */
 export function removeWorkoutSession(
   records: TrainingRecords,
-  date: string,
   workoutId: string,
 ): SessionResult {
-  const sessions = sessionsOn(records, date);
-  const remaining = sessions.filter((item) => item.workoutId !== workoutId);
-  if (remaining.length === sessions.length) {
-    return { ok: false, reason: 'not_found', records };
+  for (const [date, record] of Object.entries(records)) {
+    const remaining = record.sessions.filter((item) => item.workoutId !== workoutId);
+    if (remaining.length !== record.sessions.length) {
+      return { ok: true, records: withSessions(records, date, remaining) };
+    }
   }
-  return { ok: true, records: withSessions(records, date, remaining) };
+  return { ok: false, reason: 'not_found', records };
 }

@@ -1059,7 +1059,7 @@ interface TrainingDayRecord {
 | 同一 workoutId 不重复 | `findSessionByWorkoutId` 全局查重，返回 `duplicate_workout` |
 | 同一天多场 | 数组追加；天数只 +1，次数 +N |
 | 日历不能删计划记录 | `removeSession` 对 `source: 'workout-plan'` 返回 `plan_linked` |
-| 训练日可撤销 | `removeWorkoutSession(date, workoutId)` 精确移除 |
+| 训练日可撤销 | `removeWorkoutSession(records, workoutId)` 按实例 id 全局定位后移除 |
 | 编辑 | 只允许改类型/内容/时长/备注，不允许改 source 与 workoutId |
 
 ### B.4 与训练日的联动
@@ -1086,4 +1086,17 @@ interface TrainingDayRecord {
 2. 训练时长取计划时长（`estMinutes`），未做真实计时。
 3. 月度目标按 `每周天数 × 4` 估算，未做按自然月的精确折算。
 4. 记录未做导出/导入（留给后续数据管理阶段）。
+
+### B.8 定点审计：workoutId 唯一性（2026-11-25）
+
+**结论：id 是「计划实例」而不是「训练模板」**。`workoutId = plan-<date>-<slot>`，例如 11-25 的周三是 `plan-2026-11-25-2`，12-02 的周三是 `plan-2026-12-02-2`：同一天同一槽位 → 同一实例（去重生效）；不同周同槽位 → 不同实例（可以各自完成）。因此 5 个验收场景在修复前已经全部通过。
+
+审计中发现两处**结构性隐患**，做了最小修复（不改 UI、不改 store 结构）：
+
+| 隐患 | 修复 | 影响面 |
+| --- | --- | --- |
+| id 拼接写在 `WorkoutDayPage` 里（`plan-${dateKey}-${index}`），没有任何约束阻止后来的人写成模板级 id | 收敛到领域层 `makeWorkoutId(date, dayIndex)`，页面只调用它 | 1 处调用点 |
+| 去重是**全局按 id**，删除却是**按日期范围**——一旦实例被写到与预期不同的日期，页面显示已完成、撤销却 `not_found`，形成死锁 | `removeWorkoutSession(records, workoutId)` 在全部记录中定位后移除；store 的 `removeByWorkout(workoutId)` 同步收敛（唯一调用点） | 3 个文件、约 10 行 |
+
+**验证**：单元测试新增 6 条（id 结构、跨周双实例、同日重复、撤销隔离、同日他项保留、撤销不存在实例），E2E 新增 7 条（用 Playwright 时钟把时间固定在 11-25 与 12-02，真实跑完两轮训练并检查 localStorage 中的两条实例）。
 
