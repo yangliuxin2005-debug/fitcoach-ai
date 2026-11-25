@@ -15,6 +15,7 @@ import { buildWeek, todayDay, weekStats } from '@/mocks/selectors';
 import { meals } from '@/mocks/nutrition';
 import { planMeta } from '@/mocks/plan';
 import { formatFullDate } from '@/lib/date';
+import { monthStats } from '@/domain/training';
 import { useTrainingStore } from '@/stores/trainingStore';
 import type { MealMock } from '@/mocks/types';
 
@@ -63,6 +64,8 @@ export default function DashboardPage() {
   };
 
   const title = today.kind === 'rest' ? '恢复日' : today.title;
+  const monthNow = new Date();
+  const month = monthStats(records, monthNow.getFullYear(), monthNow.getMonth());
 
   return (
     <div>
@@ -77,7 +80,7 @@ export default function DashboardPage() {
             </span>
             <span aria-hidden className="h-3 w-px bg-line-strong" />
             <span>
-              平均 RPE <span className="font-medium text-ink">7.3</span>
+              本月训练 <span className="font-medium text-ink">{month.days}</span> 天
             </span>
           </div>
         }
@@ -110,7 +113,7 @@ export default function DashboardPage() {
           <div className="flex flex-col gap-5">
             <TrainingOverview records={records} />
             <WeekStats done={stats.done} planned={stats.planned} />
-            <CoachNote />
+            <CoachNote hasRecords={month.sessions > 0} />
           </div>
         </div>
       </div>
