@@ -75,9 +75,16 @@ export function TodayWorkoutPanel({ day }: { day: WeekDay }) {
               <span>约 {day.estMinutes} 分钟</span>
             </p>
           </div>
-          <span className="shrink-0 rounded-pill border border-white/16 px-2.5 py-1 text-[11px] text-ondark">
-            RPE {mainLift?.rpe[0]}–{mainLift?.rpe[1]}
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            {day.completed ? (
+              <span className="rounded-pill bg-signal px-2.5 py-1 text-[11px] text-white">
+                今日已完成
+              </span>
+            ) : null}
+            <span className="rounded-pill border border-white/16 px-2.5 py-1 text-[11px] text-ondark">
+              RPE {mainLift?.rpe[0]}–{mainLift?.rpe[1]}
+            </span>
+          </div>
         </div>
 
         <ul className="mt-5 border-t border-white/8">

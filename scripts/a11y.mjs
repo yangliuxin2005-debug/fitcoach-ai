@@ -2,7 +2,17 @@ import { chromium } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const BASE = 'http://localhost:5173';
-const routes = ['/', '/training', '/training/day/6', '/nutrition', '/progress', '/coach', '/profile'];
+const todayIndex = (new Date().getDay() + 6) % 7;
+const routes = [
+  '/',
+  '/training',
+  '/training?view=calendar',
+  `/training/day/${todayIndex}`,
+  '/nutrition',
+  '/progress',
+  '/coach',
+  '/profile',
+];
 const viewports = [
   { name: 'desktop', width: 1440, height: 1000 },
   { name: 'mobile', width: 375, height: 812 },

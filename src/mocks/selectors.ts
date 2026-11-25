@@ -1,3 +1,4 @@
+import { toDateKey, type TrainingRecords } from '@/domain/training';
 import { dateOfWeekday, todayIndex } from '@/lib/date';
 import type { DayKind, LogStatus, PlanBlockMock } from './types';
 import { planDays } from './plan';
@@ -11,36 +12,25 @@ export interface WeekDay {
   estMinutes: number;
   blocks: PlanBlockMock[];
   status: LogStatus;
-  rpe?: number;
-  minutes?: number;
+  /** 该日期是否有任意一条训练记录（含手动打卡） */
+  completed: boolean;
 }
 
-/** 已完成的训练日记录（仅描述"如果这天在今天就之前，它的完成情况"） */
-const histories: Record<number, { rpe: number; minutes: number }> = {
-  0: { rpe: 7, minutes: 58 },
-  2: { rpe: 8, minutes: 62 },
-  4: { rpe: 7, minutes: 44 },
-};
-
 /**
- * 由真实当天反推本周状态：过去 = 已完成，当天 = 待执行，未来 = 未开始。
- * 这样演示数据在任何一天打开都自洽，不会出现"今天已完成"的矛盾。
+ * 本周状态由「真实当天 + 打卡记录」共同决定：
+ * 过去无记录 = 未完成，有记录 = 已完成；当天保留 today 状态用于高亮。
+ * 这样训练日页面与打卡日历永远来自同一份数据。
  */
-export function buildWeek(now: Date = new Date()): WeekDay[] {
+export function buildWeek(now: Date = new Date(), records: TrainingRecords = {}): WeekDay[] {
   const today = todayIndex(now);
   return planDays.map((day) => {
-    const base: WeekDay = {
-      ...day,
-      date: dateOfWeekday(day.index, now),
-      status: 'rest',
-    };
+    const date = dateOfWeekday(day.index, now);
+    const completed = (records[toDateKey(date)]?.sessions.length ?? 0) > 0;
+    const base: WeekDay = { ...day, date, status: 'rest', completed };
 
     if (day.kind === 'rest') return base;
-
-    if (day.index < today) {
-      const history = histories[day.index];
-      return { ...base, status: 'done', rpe: history?.rpe, minutes: history?.minutes };
-    }
+    if (completed) return { ...base, status: day.index === today ? 'today' : 'done' };
+    if (day.index < today) return { ...base, status: 'missed' };
     if (day.index === today) return { ...base, status: 'today' };
     return { ...base, status: 'upcoming' };
   });
@@ -48,13 +38,13 @@ export function buildWeek(now: Date = new Date()): WeekDay[] {
 
 export function weekStats(week: WeekDay[]) {
   const training = week.filter((d) => d.kind !== 'rest');
-  const done = training.filter((d) => d.status === 'done');
+  const done = training.filter((d) => d.completed);
   const planned = training.length;
   return {
     planned,
     done: done.length,
     pct: planned === 0 ? 0 : Math.round((done.length / planned) * 100),
-    remaining: training.filter((d) => d.status === 'today' || d.status === 'upcoming').length,
+    remaining: training.filter((d) => !d.completed).length,
   };
 }
 

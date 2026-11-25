@@ -44,36 +44,39 @@ async function run() {
   check('快捷操作跳转到饮食页', page.url().endsWith('/nutrition'));
 
   // ── 训练日：打卡 + 动作详情 + 替换 ───────────────────────────
-  await page.goto(`${BASE}/training/day/6`, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: '标记 引体向上 已完成' }).click();
+  const now = new Date();
+  const dayIndex = (now.getDay() + 6) % 7; // 今天的训练日
+  await page.goto(`${BASE}/training/day/${dayIndex}`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: '标记 杠铃深蹲 已完成' }).click();
   const progressText = await page.getByText(/1 \/ 5 动作/).first().isVisible();
   check('打卡后完成数变为 1 / 5', progressText);
 
   await page
-    .locator('li', { hasText: '引体向上' })
+    .locator('li', { hasText: '杠铃深蹲' })
     .first()
     .locator('button')
     .last()
     .click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor({ state: 'visible' });
-  const dialogTitle = await dialog.getByText('引体向上').first().isVisible();
+  const dialogTitle = await dialog.getByText('杠铃深蹲').first().isVisible();
   check('点击动作打开详情弹窗', dialogTitle);
-  const cueVisible = await dialog.getByText('先下沉肩胛再弯曲手肘').isVisible();
+  const cueVisible = await dialog.getByText('脚掌三点着地，膝盖与脚尖同向').isVisible();
   check('弹窗展示动作要点', cueVisible);
 
-  await dialog.getByRole('button', { name: /高位下拉/ }).click();
+  await dialog.getByRole('button', { name: /高脚杯深蹲/ }).click();
   await page.waitForTimeout(200);
   const swapped = await page.getByText('已替换').first().isVisible();
   check('替换动作后出现「已替换」', swapped);
-  const newName = await page.getByText('高位下拉').first().isVisible();
+  const newName = await page.getByText('高脚杯深蹲').first().isVisible();
   check('替换后列表显示新动作名', newName);
 
   // ── 训练完成流程 ─────────────────────────────────────────────
   await page.getByRole('button', { name: '完成训练' }).click();
   await page.getByRole('button', { name: '太吃力' }).click();
   await page.getByRole('button', { name: '保存记录' }).click();
-  const done = await page.getByText('已完成').first().isVisible();
+  await page.getByRole('button', { name: '撤销完成' }).waitFor({ timeout: 3000 });
+  const done = await page.getByRole('button', { name: '撤销完成' }).isVisible();
   check('完成训练后显示「已完成」', done);
 
   // ── 饮食页：记录晚餐 ─────────────────────────────────────────

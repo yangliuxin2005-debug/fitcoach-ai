@@ -5,10 +5,13 @@ import fs from 'node:fs/promises';
 const BASE = process.env.BASE_URL ?? 'http://localhost:5173';
 const OUT = path.resolve(process.env.SHOT_DIR ?? '../.shots');
 
+const todayIndex = (new Date().getDay() + 6) % 7;
+
 const routes = [
   ['/', 'dashboard'],
   ['/training', 'training'],
-  ['/training/day/6', 'workout-day'],
+  ['/training?view=calendar', 'calendar'],
+  [`/training/day/${todayIndex}`, 'workout-day'],
   ['/nutrition', 'nutrition'],
   ['/progress', 'progress'],
   ['/coach', 'coach'],

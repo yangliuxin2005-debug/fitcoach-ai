@@ -10,11 +10,12 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | **Phase 1 完成，等待验收** |
-| 下一阶段 | Phase 2A · 表单、状态与本地数据 |
-| 最近更新 | 2026-11-22 |
-| 阻塞项 | 无（Phase 2 需先确认是否沿用当前视觉方向） |
-| 验证命令 | `npm run check` / `npm run build` / `npm run test:smoke` / `npm run test:ui` / `npm run test:a11y` |
+| 当前阶段 | **Phase 2.1 训练打卡系统完成，等待验收** |
+| 上一阶段 | Phase 1 前端与设计系统（已完成） |
+| 下一阶段 | Phase 2A · 档案/饮食接 store 与规则引擎 |
+| 最近更新 | 2026-11-25 |
+| 阻塞项 | 无 |
+| 验证命令 | `npm run check` / `npm run build` / `npm run test:unit` / `npm run test:checkin` / `npm run test:smoke` / `npm run test:ui` / `npm run test:a11y` |
 
 ---
 
@@ -82,6 +83,36 @@
 
 ---
 
+## Phase 2.1 · 训练打卡系统（2026-11-25 完成）
+
+- [x] C-01 领域模型 `domain/training.ts`：日期键、月网格、统计、增删改规则（纯函数）
+- [x] C-02 单元测试 15 条（闰年 2 月、跨年、同日多场、未来拦截、重复导入、权限）
+- [x] C-03 Zustand + persist store（`fitpilot:training`，schemaVersion 1，migrate）
+- [x] C-04 训练页双视图 Tabs（`?view=calendar`，键盘可切换）
+- [x] C-05 月历组件：周一起始、上下月补位、今日荧光绿环、已完成深绿色
+- [x] C-06 打卡弹窗：快速打卡 / 完整填写 / 编辑 / 取消（二次确认）
+- [x] C-07 月度统计面板 + 图例（天数 / 次数 / 目标进度）
+- [x] C-08 训练日联动：完成自动打卡、撤销、同源状态、防重复
+- [x] C-09 Dashboard 月度摘要 + 日历入口
+- [x] C-10 周视图/训练计划状态改为由记录派生（新增「未完成」态）
+- [x] C-11 Toast 反馈（aria-live）
+- [x] C-12 E2E 33 条断言（打卡/取消/刷新持久化/跨月/跨年/联动/375px）
+- [x] C-13 回归：Phase 1 的 21 条交互断言 + smoke + a11y 全部通过
+
+### Phase 2.1 验收结果（真实运行）
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| 类型 + lint | `npm run check` | 通过，0 error / 0 warning |
+| 生产构建 | `npm run build` | 通过，首屏 102.2 kB gzip |
+| 领域单测 | `npm run test:unit` | 15/15 |
+| 打卡 E2E | `npm run test:checkin` | 33/33 |
+| Phase 1 交互回归 | `npm run test:ui` | 21/21 |
+| 路由/溢出/控制台 | `npm run test:smoke` | 10 路由 × 3 视口 0 问题 |
+| 无障碍 | `npm run test:a11y` | 8 路由 × 2 视口 16/16 无违规 |
+
+---
+
 ## Phase 2A · 表单、状态与本地数据（下一步）
 
 - [ ] P2A-01 `domain/types.ts` 落地正式领域类型（替换 `mocks/types.ts`）
@@ -123,3 +154,4 @@
 | --- | --- |
 | 2026-11-22 | 创建文档；Phase 0 完成 |
 | 2026-11-22 | Phase 1 完成：7 页 + 设计系统 + Mock + 3 套检查脚本；Onboarding/Settings 推迟 |
+| 2026-11-25 | Phase 2.1 完成：训练打卡系统（日历 + 持久化 + 训练日联动 + Dashboard 摘要） |

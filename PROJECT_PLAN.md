@@ -1016,3 +1016,74 @@ Phase 3/4 只替换实现，页面与 hooks 不改。这样避免「先写死 lo
 3. 图表未做大数据量降采样（当前 ≤30 点，无影响）。
 4. EmptyState / ErrorState 尚未抽象（当前 Mock 数据不会为空）。
 
+---
+
+## 附录 B · 训练打卡系统（Phase 2.1，2026-11-25）
+
+### B.1 范围
+
+在「训练」页新增 `训练计划 / 打卡日历` 双视图；日历按月展示每天的完成情况，支持补记、编辑、取消；训练日页面的完成动作自动写入同一份记录。**本功能是项目第一处真实持久化**，不再依赖页面内 state。
+
+### B.2 数据模型（`src/domain/training.ts`）
+
+```ts
+type ActivityType = 'strength' | 'cardio' | 'run' | 'ball' | 'other';
+
+interface TrainingSession {
+  id: string;                       // crypto.randomUUID()
+  source: 'manual' | 'workout-plan';
+  workoutId?: string;               // 计划训练唯一键，用于防重复导入
+  activityType: ActivityType;
+  activityName?: string;
+  durationMinutes?: number;
+  note?: string;
+  completedAt: string;              // ISO 时间戳
+}
+
+interface TrainingDayRecord {
+  date: string;                     // 本地 YYYY-MM-DD
+  sessions: TrainingSession[];
+}
+```
+
+- 存储形状：`Record<date, TrainingDayRecord>`，日期为键，天然按天去重。
+- 统计**不落库**：`monthStats(records, year, month)` 从记录实时派生（天数、总次数、计划/手动来源分别计数）。
+- 日期一律用本地 `getFullYear/getMonth/getDate` 拼接，禁止 `toISOString().slice(0,10)`（会因 UTC 偏移错一天）。
+
+### B.3 业务规则（纯函数，可单测）
+
+| 规则 | 实现 |
+| --- | --- |
+| 禁止未来打卡 | `addSession` 比较本地日期键，返回 `future_date` |
+| 历史补记 | 无限制 |
+| 同一 workoutId 不重复 | `findSessionByWorkoutId` 全局查重，返回 `duplicate_workout` |
+| 同一天多场 | 数组追加；天数只 +1，次数 +N |
+| 日历不能删计划记录 | `removeSession` 对 `source: 'workout-plan'` 返回 `plan_linked` |
+| 训练日可撤销 | `removeWorkoutSession(date, workoutId)` 精确移除 |
+| 编辑 | 只允许改类型/内容/时长/备注，不允许改 source 与 workoutId |
+
+### B.4 与训练日的联动
+
+- `workoutId = plan-${dateKey}-${dayIndex}`，同一天同一训练日只会有一条。
+- `WorkoutDayPage` 的「已完成」不再用本地 state，而是 `findSessionByWorkoutId(records, workoutId)`——**页面状态与日历同源**。
+- 完成训练 → `addSession({ source: 'workout-plan', ... })`；撤销 → `removeByWorkout`。
+- 未来训练日页面直接拦截，提示「还没到这一天」。
+
+### B.5 周视图与 Dashboard
+
+- `buildWeek(now, records)`：过去有记录 = 已完成，过去无记录 = 未完成（新增状态 `missed`），今天保留 `today` 高亮，`completed` 独立字段供统计。
+- Dashboard 新增「本月训练」块（天数 / 次数 / 月度目标进度 / 查看日历入口），不改变原有栅格。
+
+### B.6 持久化
+
+- Zustand `persist`，key `fitpilot:training`，`version: 1`。
+- `partialize` 只存 `records`；`migrate` 对未知结构回退为空记录，避免脏数据导致白屏。
+- 刷新、切页、跨月切换均不丢数据。
+
+### B.7 已知限制
+
+1. 训练日页面只覆盖「本周」，历史周的计划训练无法在训练日页补做（可在日历手动补记）。
+2. 训练时长取计划时长（`estMinutes`），未做真实计时。
+3. 月度目标按 `每周天数 × 4` 估算，未做按自然月的精确折算。
+4. 记录未做导出/导入（留给后续数据管理阶段）。
+

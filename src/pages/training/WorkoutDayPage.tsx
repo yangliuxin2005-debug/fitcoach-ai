@@ -10,6 +10,9 @@ import { Textarea } from '@/components/ui/Field';
 import { ExerciseDetailDialog } from '@/features/workout/ExerciseDetailDialog';
 import { cn } from '@/lib/cn';
 import { WEEKDAY_CN, formatMonthDay } from '@/lib/date';
+import { findSessionByWorkoutId, toDateKey, todayKey } from '@/domain/training';
+import { useToastStore } from '@/stores/toastStore';
+import { useTrainingStore } from '@/stores/trainingStore';
 import { buildWeek } from '@/mocks/selectors';
 import { exercises } from '@/mocks/exercises';
 
@@ -23,7 +26,12 @@ type Difficulty = (typeof difficultyOptions)[number]['value'];
 
 export default function WorkoutDayPage() {
   const { dayIndex } = useParams();
-  const week = useMemo(() => buildWeek(), []);
+  const records = useTrainingStore((state) => state.records);
+  const addSession = useTrainingStore((state) => state.add);
+  const removeByWorkout = useTrainingStore((state) => state.removeByWorkout);
+  const showToast = useToastStore((state) => state.show);
+
+  const week = useMemo(() => buildWeek(undefined, records), [records]);
   const day = week.find((item) => item.index === Number(dayIndex));
 
   const [done, setDone] = useState<Set<string>>(new Set());
@@ -32,7 +40,38 @@ export default function WorkoutDayPage() {
   const [finishOpen, setFinishOpen] = useState(false);
   const [difficulty, setDifficulty] = useState<Difficulty>('right');
   const [notes, setNotes] = useState('');
-  const [completed, setCompleted] = useState(false);
+
+  const dateKey = day ? toDateKey(day.date) : '';
+  const workoutId = day ? `plan-${dateKey}-${day.index}` : '';
+  const completed = day ? Boolean(findSessionByWorkoutId(records, workoutId)) : false;
+  const isFuture = Boolean(day) && dateKey > todayKey();
+
+  const handleFinish = () => {
+    if (!day) return;
+    const difficultyLabel = difficultyOptions.find((item) => item.value === difficulty)?.label;
+    const note = [`难度：${difficultyLabel}`, notes.trim()].filter(Boolean).join('；');
+
+    const result = addSession(dateKey, {
+      source: 'workout-plan',
+      workoutId,
+      activityType: 'strength',
+      activityName: day.title,
+      durationMinutes: day.estMinutes,
+      note,
+    });
+
+    setFinishOpen(false);
+    if (!result.ok) {
+      showToast(result.reason === 'duplicate_workout' ? '这次训练已经记录过了' : '记录失败，请重试');
+      return;
+    }
+    showToast('训练已记录，并同步到打卡日历');
+  };
+
+  const handleUndo = () => {
+    const result = removeByWorkout(dateKey, workoutId);
+    if (result.ok) showToast('已撤销完成记录');
+  };
 
   if (!day) {
     return (
@@ -81,6 +120,21 @@ export default function WorkoutDayPage() {
             </p>
           </aside>
         </div>
+      </div>
+    );
+  }
+
+  if (isFuture) {
+    return (
+      <div>
+        <PageHeader
+          meta={`周${WEEKDAY_CN[day.index]} · ${formatMonthDay(day.date)}`}
+          title="还没到这一天"
+          description="未来的日期不能提前打卡。到当天再回来完成这次训练，记录会自动同步到打卡日历。"
+        />
+        <Link to="/training" className={buttonVariants({ variant: 'primary' })}>
+          返回训练计划
+        </Link>
       </div>
     );
   }
@@ -242,11 +296,11 @@ export default function WorkoutDayPage() {
               <div className="mt-4 rounded-tight bg-signal-soft p-3">
                 <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-signal-deep">
                   <CircleCheck size={14} strokeWidth={2} aria-hidden />
-                  训练已记录 · 难度「{difficultyOptions.find((item) => item.value === difficulty)?.label}」
+                  训练已记录，并同步到打卡日历
                 </p>
                 <button
                   type="button"
-                  onClick={() => setCompleted(false)}
+                  onClick={handleUndo}
                   className="mt-1.5 text-[11.5px] text-signal-deep underline underline-offset-4"
                 >
                   撤销完成
@@ -307,8 +361,7 @@ export default function WorkoutDayPage() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              setCompleted(true);
-              setFinishOpen(false);
+              handleFinish();
             }}
           >
             <fieldset>

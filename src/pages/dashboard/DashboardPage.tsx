@@ -9,15 +9,18 @@ import { DailySummaryPanel } from '@/features/dashboard/DailySummaryPanel';
 import { MealsPanel } from '@/features/dashboard/MealsPanel';
 import { CoachNote } from '@/features/dashboard/CoachNote';
 import { WeekStats } from '@/features/dashboard/WeekStats';
+import { TrainingOverview } from '@/features/dashboard/TrainingOverview';
 import { QuickActions } from '@/features/dashboard/QuickActions';
 import { buildWeek, todayDay, weekStats } from '@/mocks/selectors';
 import { meals } from '@/mocks/nutrition';
 import { planMeta } from '@/mocks/plan';
 import { formatFullDate } from '@/lib/date';
+import { useTrainingStore } from '@/stores/trainingStore';
 import type { MealMock } from '@/mocks/types';
 
 export default function DashboardPage() {
-  const week = useMemo(() => buildWeek(), []);
+  const records = useTrainingStore((state) => state.records);
+  const week = useMemo(() => buildWeek(undefined, records), [records]);
   const today = todayDay(week);
   const stats = weekStats(week);
 
@@ -105,7 +108,8 @@ export default function DashboardPage() {
 
         <div className="min-w-0 lg:col-span-5">
           <div className="flex flex-col gap-5">
-            <WeekStats />
+            <TrainingOverview records={records} />
+            <WeekStats done={stats.done} planned={stats.planned} />
             <CoachNote />
           </div>
         </div>

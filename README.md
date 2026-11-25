@@ -2,7 +2,7 @@
 
 私人 AI 健身教练 + 饮食管理 + 数据追踪（Web）。
 
-当前状态：**Phase 1 完成 —— 7 个页面 + 设计系统 + Mock 数据，尚无真实 AI 与后端。**
+当前状态：**Phase 2.1 完成 —— 7 个页面 + 训练打卡系统（本地持久化），尚无真实 AI 与后端。**
 
 技术栈：Vite 8 · React 19 · TypeScript 6 · Tailwind 4 · React Router 7 · Recharts 3 · Lucide · Radix Dialog。
 
@@ -23,9 +23,11 @@ npm run check      # tsc --noEmit && eslint .
 ## 质量检查（需先起 dev server）
 
 ```bash
-npm run test:smoke  # 7 条路由 × 3 种视口：溢出检测 + 控制台错误
-npm run test:ui     # 21 条交互断言：打卡 / 替换 / 记录 / 校验 / 键盘
-npm run test:a11y   # axe-core：WCAG 2.1 A/AA，7 条路由 × 2 种视口
+npm run test:unit     # vitest：领域层纯函数（日期/统计/规则）
+npm run test:checkin  # 打卡系统 E2E：33 条断言
+npm run test:smoke    # 10 条路由 × 3 种视口：溢出检测 + 控制台错误
+npm run test:ui       # Phase 1 交互回归：21 条断言
+npm run test:a11y     # axe-core：WCAG 2.1 A/AA，8 条路由 × 2 种视口
 ```
 
 脚本通过 Playwright 驱动本机已安装的 Edge（`channel: 'msedge'`），不需要额外下载浏览器。
@@ -33,8 +35,9 @@ npm run test:a11y   # axe-core：WCAG 2.1 A/AA，7 条路由 × 2 种视口
 
 ## 目录约定
 
-- `src/mocks/` — Phase 1 的只读演示数据，页面通过 `mocks/selectors.ts` 取派生值；Phase 2 会被 store/domain 替换，不进入正式逻辑。
-- `src/domain/`、`src/stores/`、`src/services/` — Phase 2 起填充，目前为空目录约定（见 PROJECT_PLAN §5）。
+- `src/domain/` — 纯函数领域层（`training.ts` 为打卡系统的全部规则），不依赖 React 与存储。
+- `src/stores/` — Zustand + persist（`trainingStore` 持久化到 `fitpilot:training`，schemaVersion 1）。
+- `src/mocks/` — 未接入真实数据的演示内容（计划模板、餐单、历史图表）；打卡数据已不再是 mock。
 - `src/features/*` — 页面私有组合件，跨页复用才上移到 `src/components/`。
 
 ## Agent Skills

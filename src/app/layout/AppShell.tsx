@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { Link, Outlet } from 'react-router-dom';
 import { MobileTabBar } from './MobileTabBar';
 import { SideNav } from './SideNav';
+import { Toaster } from '@/components/ui/Toaster';
 import { profile } from '@/mocks/profile';
 
 function MobileTopBar() {
@@ -56,6 +57,7 @@ export function AppShell() {
         </main>
       </div>
       <MobileTabBar />
+      <Toaster />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { adherence } from '@/mocks/progress';
 
-export function WeekStats() {
-  const sessions = `${adherence.sessionsDone}/${adherence.sessionsPlanned}`;
+export function WeekStats({ done, planned }: { done: number; planned: number }) {
+  const sessions = `${done}/${planned}`;
 
   return (
     <section className="border-t border-line pt-4">

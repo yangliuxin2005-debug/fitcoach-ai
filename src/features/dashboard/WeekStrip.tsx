@@ -6,16 +6,18 @@ import type { LogStatus } from '@/mocks/types';
 
 const statusText: Record<LogStatus, string> = {
   done: '已完成',
+  missed: '未完成',
   skipped: '已跳过',
   today: '今天',
   upcoming: '未开始',
   rest: '休息日',
 };
 
-function barTone(status: LogStatus, isToday: boolean) {
-  if (isToday) return 'bg-ink';
-  if (status === 'done') return 'bg-signal';
-  if (status === 'upcoming') return 'bg-line-strong';
+function barTone(day: WeekDay) {
+  if (day.completed) return day.status === 'today' ? 'bg-lime' : 'bg-signal';
+  if (day.status === 'missed') return 'bg-warn/50';
+  if (day.status === 'upcoming') return 'bg-line-strong';
+  if (day.status === 'today') return 'bg-ink';
   return 'bg-line';
 }
 
@@ -41,7 +43,13 @@ export function WeekStrip({ week }: { week: WeekDay[] }) {
                 <span
                   className={cn(
                     'display-number grid size-7 place-items-center rounded-pill text-[15px] leading-none',
-                    isToday ? 'bg-ink text-lime' : isRest ? 'text-muted' : 'text-ink',
+                    isToday
+                      ? 'bg-ink text-lime'
+                      : day.completed
+                        ? 'bg-signal text-white'
+                        : isRest
+                          ? 'text-muted'
+                          : 'text-ink',
                   )}
                 >
                   {dateNumber}
@@ -55,11 +63,13 @@ export function WeekStrip({ week }: { week: WeekDay[] }) {
                   {label}
                 </span>
                 <span className="sr-only">
-                  {`，周${WEEKDAY_CN[day.index]} ${dateNumber} 日，${isRest ? '休息日' : day.title}，${statusText[day.status]}`}
+                  {`，周${WEEKDAY_CN[day.index]} ${dateNumber} 日，${isRest ? '休息日' : day.title}，${
+                    day.completed ? '已完成' : statusText[day.status]
+                  }`}
                 </span>
                 <span
                   aria-hidden
-                  className={cn('mt-0.5 h-[3px] w-6 rounded-pill', barTone(day.status, isToday))}
+                  className={cn('mt-0.5 h-[3px] w-6 rounded-pill', barTone(day))}
                 />
               </Link>
             </li>

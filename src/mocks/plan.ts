@@ -1,4 +1,4 @@
-import type { DayLogMock, PlanDayMock } from './types';
+import type { PlanDayMock } from './types';
 
 /** 一周 4 练：周一推 / 周三腿 / 周五代谢 / 周日拉。0 = 周一。 */
 export const planDays: PlanDayMock[] = [
@@ -84,20 +84,6 @@ export const planDays: PlanDayMock[] = [
       { exerciseId: 'dead-bug', sets: 3, reps: '10 / 侧', restSec: 45, rpe: [6, 7], loadHint: 'bodyweight' },
     ],
   },
-];
-
-/**
- * 本周打卡状态。演示数据的"今天"是周日（最后一个训练日），
- * 因此前三天已完成、今天是待执行。日期由页面按真实当天换算。
- */
-export const dayLogs: DayLogMock[] = [
-  { index: 0, status: 'done', rpe: 7, minutes: 58 },
-  { index: 1, status: 'rest' },
-  { index: 2, status: 'done', rpe: 8, minutes: 62 },
-  { index: 3, status: 'rest' },
-  { index: 4, status: 'done', rpe: 7, minutes: 44 },
-  { index: 5, status: 'rest' },
-  { index: 6, status: 'today' },
 ];
 
 export const planMeta = {

@@ -67,14 +67,7 @@ export interface PlanDayMock {
   blocks: PlanBlockMock[];
 }
 
-export type LogStatus = 'done' | 'skipped' | 'today' | 'upcoming' | 'rest';
-
-export interface DayLogMock {
-  index: number;
-  status: LogStatus;
-  rpe?: number;
-  minutes?: number;
-}
+export type LogStatus = 'done' | 'missed' | 'skipped' | 'today' | 'upcoming' | 'rest';
 
 export interface MealMock {
   slot: 'breakfast' | 'lunch' | 'dinner' | 'snack';
