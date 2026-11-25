@@ -8,10 +8,15 @@ import {
   YAxis,
 } from 'recharts';
 
-export type WeightPoint = { date: Date; value: number };
+export interface WeightChartPoint {
+  label: string;
+  value: number;
+  average: number | null;
+}
 
 type WeightChartProps = {
-  data: { label: string; value: number; avg: number | null }[];
+  data: WeightChartPoint[];
+  showAverage: boolean;
 };
 
 function ChartTooltip({
@@ -25,7 +30,7 @@ function ChartTooltip({
 }) {
   if (!active || !payload?.length) return null;
   const value = payload.find((item) => item.dataKey === 'value')?.value;
-  const avg = payload.find((item) => item.dataKey === 'avg')?.value;
+  const average = payload.find((item) => item.dataKey === 'average')?.value;
 
   return (
     <div className="rounded-tight border border-line bg-surface px-3 py-2 text-[11.5px] shadow-lift">
@@ -33,16 +38,16 @@ function ChartTooltip({
       <p className="mt-1 text-ink">
         体重 <span className="tabular font-medium">{Number(value).toFixed(1)}</span> kg
       </p>
-      {typeof avg === 'number' ? (
+      {typeof average === 'number' ? (
         <p className="mt-0.5 text-muted">
-          7 日均线 <span className="tabular">{avg.toFixed(1)}</span> kg
+          7 日均线 <span className="tabular">{average.toFixed(1)}</span> kg
         </p>
       ) : null}
     </div>
   );
 }
 
-export function WeightChart({ data }: WeightChartProps) {
+export function WeightChart({ data, showAverage }: WeightChartProps) {
   const values = data.map((point) => point.value);
   const lo = Math.floor(Math.min(...values));
   const hiRaw = Math.ceil(Math.max(...values));
@@ -53,7 +58,7 @@ export function WeightChart({ data }: WeightChartProps) {
   }
 
   return (
-    <div className="h-[260px] w-full" role="img" aria-label="体重趋势折线图，含 7 日移动平均">
+    <div className="h-[260px] w-full" role="img" aria-label="体重趋势折线图">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 6, bottom: 0, left: -18 }}>
           <CartesianGrid vertical={false} stroke="var(--color-line)" strokeDasharray="2 4" />
@@ -74,16 +79,18 @@ export function WeightChart({ data }: WeightChartProps) {
             tickFormatter={(value: number) => value.toFixed(1)}
           />
           <Tooltip content={<ChartTooltip />} cursor={{ stroke: 'var(--color-line-strong)' }} />
-          <Line
-            type="monotone"
-            dataKey="avg"
-            stroke="var(--color-ink)"
-            strokeWidth={1.25}
-            strokeDasharray="4 4"
-            dot={false}
-            activeDot={false}
-            isAnimationActive={false}
-          />
+          {showAverage ? (
+            <Line
+              type="monotone"
+              dataKey="average"
+              stroke="var(--color-ink)"
+              strokeWidth={1.25}
+              strokeDasharray="4 4"
+              dot={false}
+              activeDot={false}
+              isAnimationActive={false}
+            />
+          ) : null}
           <Line
             type="monotone"
             dataKey="value"

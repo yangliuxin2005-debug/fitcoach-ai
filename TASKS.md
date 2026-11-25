@@ -160,6 +160,29 @@
 
 ---
 
+## Phase 2B.2 · 身体数据中心（2026-11-25 完成）
+
+- [x] B2-01 `domain/dateKey.ts` 抽取本地日期工具（training 改为再导出，不破坏现有 import）
+- [x] B2-02 `domain/bodyMetrics.ts`：记录模型、校验、同日多次测量口径、7/30/90/全部筛选、7 日均线、围度差值
+- [x] B2-03 `stores/bodyMetricsStore.ts`：`fitpilot:metrics` v1 + sanitize/migrate
+- [x] B2-04 `MetricEntryDialog`：新增 / 编辑 / 删除（二次确认），日期不可未来
+- [x] B2-05 Progress 页改为真实数据：KPI、趋势图、每周训练时长、完成率、围度表、最近记录
+- [x] B2-06 仪表盘与档案页的体重改为从身体数据派生（档案不再存第二份体重）
+- [x] B2-07 空态：无数据不画曲线、不显示虚假体重
+- [x] B2-08 单测 +16（共 49），E2E `test:metrics` 15 条
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm run check` | 通过 |
+| `npm run test:unit` | 49/49 |
+| `npm run test:metrics` | 15/15 |
+| `npm run test:profile` | 14/14 |
+| `npm run test:checkin` | 40/40 |
+| `npm run test:ui` | 22/22 |
+| smoke / a11y | 通过 / 16 组无违规 |
+
+---
+
 ## Phase 2A · 表单、状态与本地数据（下一步）
 
 - [ ] P2A-01 `domain/types.ts` 落地正式领域类型（替换 `mocks/types.ts`）

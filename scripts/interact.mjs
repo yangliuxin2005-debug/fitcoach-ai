@@ -24,15 +24,17 @@ async function run() {
   const kcalNow = await kcalBar.getAttribute('aria-valuenow');
   check('记录晚餐后热量变为 2480', kcalNow === '2480', `aria-valuenow=${kcalNow}`);
 
-  // ── Dashboard: 体重弹窗校验 + 保存 ────────────────────────────
+  // ── Dashboard: 体重记录（写入身体数据 store） ─────────────────
   await page.getByRole('button', { name: '记录', exact: true }).click();
-  await page.getByLabel('今天的体重').fill('10');
-  await page.getByRole('button', { name: '保存' }).click();
-  const boundaryError = await page.getByText('请输入 30–250 kg 之间的数值').isVisible();
+  await page.getByRole('dialog').waitFor();
+  await page.getByRole('dialog').getByLabel('体重').fill('10');
+  await page.getByRole('dialog').getByRole('button', { name: '保存记录' }).click();
+  const boundaryError = await page.getByText('体重应在 30–250 kg 之间').isVisible();
   check('体重越界时阻止保存并提示', boundaryError);
 
-  await page.getByLabel('今天的体重').fill('80');
-  await page.getByRole('button', { name: '保存' }).click();
+  await page.getByRole('dialog').getByLabel('体重').fill('80');
+  await page.getByRole('dialog').getByRole('button', { name: '保存记录' }).click();
+  await page.waitForTimeout(300);
   const weightShown = await page.getByText('80.0').first().isVisible();
   check('保存后体重显示 80.0', weightShown);
   const dialogClosed = (await page.getByRole('dialog').count()) === 0;
@@ -94,12 +96,12 @@ async function run() {
 
   // ── 进度页：切换时间范围 ─────────────────────────────────────
   await page.goto(`${BASE}/progress`, { waitUntil: 'networkidle' });
-  const beforeRange = await page.getByText('近 30 天 · 虚线为 7 日均线').isVisible();
+  const beforeRange = await page.getByText('近 30 天变化').isVisible();
   await page.getByRole('button', { name: '7 天' }).click();
   await page.waitForTimeout(300);
-  const afterRange = await page.getByText('近 7 天 · 虚线为 7 日均线').isVisible();
+  const afterRange = await page.getByText('近 7 天变化').isVisible();
   const urlSynced = page.url().includes('range=7');
-  check('切换 7 天范围后图表说明更新', beforeRange && afterRange, `url=${urlSynced}`);
+  check('切换 7 天范围后 KPI 与 URL 更新', beforeRange && afterRange && urlSynced, `url=${urlSynced}`);
 
   await page.getByRole('button', { name: '看数据' }).first().click();
   const tableVisible = await page.getByRole('columnheader', { name: '7 日均线' }).first().isVisible();

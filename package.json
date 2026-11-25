@@ -13,6 +13,7 @@
     "test:unit": "vitest run",
     "test:checkin": "node scripts/checkin.mjs",
     "test:profile": "node scripts/profile.mjs",
+    "test:metrics": "node scripts/metrics.mjs",
     "test:ui": "node scripts/interact.mjs",
     "test:a11y": "node scripts/a11y.mjs"
   },

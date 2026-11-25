@@ -24,6 +24,8 @@ import {
 import { profileToForm, type ProfileFormState } from '@/features/profile/formState';
 import { usePersistHydrated } from '@/lib/storage/usePersistHydrated';
 import { useProfileStore } from '@/stores/profileStore';
+import { useBodyMetricsStore } from '@/stores/bodyMetricsStore';
+import { latestWeight } from '@/domain/bodyMetrics';
 import { useToastStore } from '@/stores/toastStore';
 import { cn } from '@/lib/cn';
 
@@ -76,6 +78,8 @@ export default function ProfilePage() {
   const resetProfile = useProfileStore((state) => state.reset);
   const hydrated = usePersistHydrated(useProfileStore);
   const showToast = useToastStore((state) => state.show);
+  const entries = useBodyMetricsStore((state) => state.entries);
+  const currentWeight = latestWeight(entries)?.value ?? 0;
 
   const [form, setForm] = useState<ProfileFormState>(() => profileToForm(profile));
   const [baseline, setBaseline] = useState<ProfileFormState>(() => profileToForm(profile));
@@ -209,7 +213,7 @@ export default function ProfilePage() {
           age={Number(form.age) || 0}
           sex={form.sex}
           heightCm={Number(form.heightCm) || 0}
-          weightKg={0}
+          weightKg={currentWeight}
           goalLabel={GOAL_LABELS[form.goal]}
           levelLabel={LEVEL_LABELS[form.level]}
           dirty={dirty}

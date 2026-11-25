@@ -2,14 +2,15 @@ import { Minus, Plus } from 'lucide-react';
 import { Panel } from '@/components/ui/Panel';
 import { Progress } from '@/components/ui/Progress';
 import { Sparkline } from '@/components/charts/Sparkline';
-import { weightSeries } from '@/mocks/progress';
 import { targets } from '@/mocks/nutrition';
 
 type DailySummaryPanelProps = {
   kcal: number;
   protein: number;
   waterMl: number;
-  weight: number;
+  weight: number | null;
+  weightDelta: number | null;
+  weightSeries: number[];
   onWater: (delta: number) => void;
   onOpenWeight: () => void;
 };
@@ -55,11 +56,12 @@ export function DailySummaryPanel({
   protein,
   waterMl,
   weight,
+  weightDelta,
+  weightSeries,
   onWater,
   onOpenWeight,
 }: DailySummaryPanelProps) {
   const remaining = Math.max(0, targets.kcal - kcal);
-  const series = weightSeries.slice(-21).map((point) => point.value);
 
   return (
     <Panel className="flex h-full flex-col">
@@ -131,21 +133,42 @@ export function DailySummaryPanel({
         </div>
         <div className="mt-1.5 flex items-end justify-between gap-4">
           <div>
-            <p className="flex items-baseline gap-1">
-              <span className="display-number text-[26px] leading-none text-ink">
-                {weight.toFixed(1)}
-              </span>
-              <span className="text-[12px] text-muted">kg</span>
-            </p>
-            <p className="mt-1.5 text-[11.5px] text-muted">
-              较 30 天前 <span className="font-medium text-signal">+0.8 kg</span>
-            </p>
+            {weight === null ? (
+              <>
+                <p className="display-number text-[22px] leading-none text-muted">未记录</p>
+                <p className="mt-1.5 text-[11.5px] text-muted">还没有体重数据，先在「数据」页记录一次。</p>
+              </>
+            ) : (
+              <>
+                <p className="flex items-baseline gap-1">
+                  <span className="display-number text-[26px] leading-none text-ink">
+                    {weight.toFixed(1)}
+                  </span>
+                  <span className="text-[12px] text-muted">kg</span>
+                </p>
+                <p className="mt-1.5 text-[11.5px] text-muted">
+                  {weightDelta === null ? (
+                    '还没有 30 天前的记录可对比'
+                  ) : (
+                    <>
+                      近 30 天{' '}
+                      <span
+                        className={
+                          weightDelta > 0 ? 'font-medium text-signal' : 'font-medium text-warn'
+                        }
+                      >
+                        {weightDelta > 0 ? '+' : ''}
+                        {weightDelta.toFixed(1)} kg
+                      </span>
+                    </>
+                  )}
+                </p>
+              </>
+            )}
           </div>
-          <Sparkline
-            values={series}
-            label="近 21 天体重趋势，缓慢上升"
-            className="h-11 w-24 shrink-0"
-          />
+          {weightSeries.length >= 2 ? (
+            <Sparkline values={weightSeries} label="近 3 周体重趋势" className="h-11 w-24 shrink-0" />
+          ) : null}
         </div>
       </div>
     </Panel>

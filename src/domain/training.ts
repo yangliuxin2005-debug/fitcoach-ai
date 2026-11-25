@@ -3,6 +3,10 @@
  * 这一层不依赖 React、不读 localStorage，所有规则都可单测。
  */
 
+import { addDaysToKey, isFutureDate, parseDateKey, toDateKey } from './dateKey';
+
+const pad = (value: number) => String(value).padStart(2, '0');
+
 export type ActivityType = 'strength' | 'cardio' | 'run' | 'ball' | 'other';
 
 export const ACTIVITY_LABELS: Record<ActivityType, string> = {
@@ -54,24 +58,7 @@ export interface NewSessionInput {
 
 /* ── 日期工具（全部按本地时区，禁止 toISOString 截取） ───────────── */
 
-const pad = (value: number) => String(value).padStart(2, '0');
-
-export function toDateKey(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-export function parseDateKey(key: string): Date {
-  const [year, month, day] = key.split('-').map(Number);
-  return new Date(year, month - 1, day);
-}
-
-export function todayKey(now: Date = new Date()): string {
-  return toDateKey(now);
-}
-
-export function isFutureDate(key: string, now: Date = new Date()): boolean {
-  return key > todayKey(now);
-}
+export { toDateKey, parseDateKey, todayKey, isFutureDate, addDaysToKey } from './dateKey';
 
 export function daysInMonth(year: number, month: number): number {
   return new Date(year, month + 1, 0).getDate();
@@ -301,4 +288,56 @@ export function removeWorkoutSession(
     }
   }
   return { ok: false, reason: 'not_found', records };
+}
+
+/* ── 训练量统计（「数据」页，全部由记录派生） ───────────────────── */
+
+export interface WeeklyTrainingStat {
+  label: string;
+  minutes: number;
+  sessions: number;
+  days: number;
+}
+
+function mondayOfKey(key: string): string {
+  const date = parseDateKey(key);
+  const offset = (date.getDay() + 6) % 7;
+  return addDaysToKey(key, -offset);
+}
+
+/** 最近 N 个自然周（周一起）的训练时长 / 次数 / 天数 */
+export function weeklyTrainingStats(
+  records: TrainingRecords,
+  weeks = 4,
+  now: Date = new Date(),
+): WeeklyTrainingStat[] {
+  const currentMonday = mondayOfKey(toDateKey(now));
+  const stats: WeeklyTrainingStat[] = [];
+
+  for (let index = weeks - 1; index >= 0; index -= 1) {
+    const start = addDaysToKey(currentMonday, -7 * index);
+    const end = addDaysToKey(start, 6);
+
+    let minutes = 0;
+    let sessions = 0;
+    const days = new Set<string>();
+
+    for (const [date, record] of Object.entries(records)) {
+      if (date < start || date > end) continue;
+      for (const session of record.sessions) {
+        sessions += 1;
+        days.add(date);
+        minutes += session.durationMinutes ?? 0;
+      }
+    }
+
+    stats.push({
+      label: `${Number(start.slice(5, 7))}/${Number(start.slice(8, 10))}`,
+      minutes,
+      sessions,
+      days: days.size,
+    });
+  }
+
+  return stats;
 }
