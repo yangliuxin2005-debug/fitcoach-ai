@@ -42,6 +42,18 @@ export function PlanPreviewDialog({
             ? '确认后才保存，不会覆盖当前计划。'
             : `生成于 ${formatCN(new Date(plan.createdAt), 'yyyy-MM-dd HH:mm')}`
         }
+        footer={
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" onClick={() => onOpenChange(false)}>
+              {mode === 'create' ? '取消' : '关闭'}
+            </Button>
+            {mode === 'create' ? (
+              <Button variant="primary" onClick={() => onConfirm?.(plan, immediate)}>
+                确认启用
+              </Button>
+            ) : null}
+          </div>
+        }
       >
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 rounded-tight bg-sunken px-4 py-3 sm:grid-cols-4">
@@ -124,17 +136,6 @@ export function PlanPreviewDialog({
               </span>
             </label>
           ) : null}
-
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" onClick={() => onOpenChange(false)}>
-              {mode === 'create' ? '取消' : '关闭'}
-            </Button>
-            {mode === 'create' ? (
-              <Button variant="primary" onClick={() => onConfirm?.(plan, immediate)}>
-                确认启用
-              </Button>
-            ) : null}
-          </div>
         </div>
       </DialogContent>
     </Dialog>

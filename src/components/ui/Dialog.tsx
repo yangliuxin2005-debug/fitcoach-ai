@@ -10,12 +10,15 @@ export const DialogClose = DialogPrimitive.Close;
 type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> & {
   title: string;
   description?: string;
+  /** 固定在弹窗底部、不随内容滚动的操作区 */
+  footer?: ReactNode;
   children: ReactNode;
 };
 
 export function DialogContent({
   title,
   description,
+  footer,
   children,
   className,
   ...props
@@ -52,6 +55,9 @@ export function DialogContent({
           </DialogPrimitive.Close>
         </div>
         <div className="overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
+        {footer ? (
+          <div className="border-t border-line bg-surface px-5 py-3">{footer}</div>
+        ) : null}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
