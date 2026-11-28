@@ -168,10 +168,10 @@ export interface WeekStats {
   upcoming: number;
 }
 
-export function weekStats(week: WeekDay[], now: Date = new Date()): WeekStats {
-  const todayKey = toDateKey(now);
+export function weekStats(week: WeekDay[]): WeekStats {
   const training = week.filter((day) => day.kind === 'training');
-  const due = training.filter((day) => day.dateKey <= todayKey);
+  /* 状态由 resolveWeek 用同一个「今天」算好：upcoming 即未到期 */
+  const due = training.filter((day) => day.status !== 'upcoming');
   const done = due.filter((day) => day.completed);
 
   return {

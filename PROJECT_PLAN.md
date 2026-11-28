@@ -1213,3 +1213,51 @@ PlannedExercise { exerciseId, sets, reps, restSeconds, rpe, loadHint, durationMi
 4. 有氧只有稳态选项，没有 HIIT（避免给新手过高冲击）。
 5. 训练日固定为模板预设，用户不能手动改到其它星期。
 
+---
+
+## 附录 E · Phase 3A：教练接入本地 Node API（2026-11-28）
+
+### E.1 架构
+
+```
+React (localhost:5173)
+  └─ src/services/aiClient.ts  ──POST──▶  Node/Express (127.0.0.1:3001)
+                                            └─ DeepSeek API（Key 只在 server/.env）
+```
+
+前端不直连模型、不读环境变量、不碰 Key；Node 只监听 127.0.0.1，CORS 固定为 `http://localhost:5173`。
+
+### E.2 请求契约
+
+- `POST /api/ai/chat { message: string }` → `{ answer: string, model: string }`
+- 错误：400（空/超长）、502（模型失败或空回复）、503（未配置 Key）、504（上游超时）
+- `GET /api/health` → `{ ok: true, apiKeyConfigured: boolean }`，前端用于状态徽标
+
+### E.3 前端错误分类
+
+`AIClientError.code`：
+
+| code | 触发 | 展示 |
+| --- | --- | --- |
+| `network` | fetch 抛错（服务未启动 / CORS） | 提示运行 `npm run server`，并说明必须用 localhost:5173 |
+| `timeout` | 超过 70s | 提示稍后重试 |
+| `aborted` | 主动取消 | 请求已取消 |
+| `http` | 非 2xx | 优先展示服务端 `error` 字段 |
+| `invalid-response` | 空回答 / 空输入 | 提示重试或先输入问题 |
+
+UI 行为：发送后进入 loading（`aria-busy`、按钮禁用、快捷问题禁用、`inFlight` ref 防重复），失败气泡带「重试」，成功后记录模型名。
+
+### E.4 本轮刻意不做
+
+1. 不发送档案 / 训练 / 饮食上下文（接口只收 `message`）。
+2. 不改写计划、不自动调 Store。
+3. 不做流式输出与多轮上下文——Node 每次请求只带一条 user message，因此「连续对话」在 UI 上连续、在模型侧是独立问答。
+4. 不改动训练 / 饮食 / Profile Store。
+
+### E.5 已知限制
+
+1. **无多轮上下文**：需要改 Node 接受 `history` 数组并带上 system prompt 之外的对话。
+2. **无流式**：长回答要等完整响应。
+3. **CORS 仅限 localhost:5173**：用 127.0.0.1:5173 打开页面会被浏览器拦截。
+4. **服务端未做 Origin 白名单校验**：跨站请求仍会到达服务端（浏览器会阻止读取响应），如需严格防护应在 Node 里拒绝不匹配的 Origin。
+

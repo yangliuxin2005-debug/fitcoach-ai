@@ -125,13 +125,29 @@ async function run() {
   const tableVisible = await page.getByRole('columnheader', { name: '7 日均线' }).first().isVisible();
   check('图表可切换为数据表', tableVisible);
 
-  // ── 教练页：安全回复 ─────────────────────────────────────────
+  // ── 教练页：接本地 Node API（Mock Provider） ─────────────────
+  await page.route('http://127.0.0.1:3001/api/health', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, apiKeyConfigured: true }),
+    }),
+  );
+  await page.route('http://127.0.0.1:3001/api/ai/chat', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        answer: '膝盖疼痛先停止深蹲，48 小时内冰敷；持续疼痛请就医。',
+        model: 'deepseek-flash',
+      }),
+    }),
+  );
   await page.goto(`${BASE}/coach`, { waitUntil: 'networkidle' });
   await page.getByLabel('给教练发消息').fill('深蹲时膝盖有点疼怎么办');
   await page.getByLabel('给教练发消息').press('Enter');
-  await page.getByText('安全提示').first().waitFor({ timeout: 3000 });
-  const safety = await page.getByText('安全提示').first().isVisible();
-  check('疼痛问题触发安全提示回复', safety);
+  await page.getByText('膝盖疼痛先停止深蹲', { exact: false }).waitFor({ timeout: 5000 });
+  check('教练页走本地 API 并显示回复', true);
 
   // ── 档案页：表单校验与保存 ───────────────────────────────────
   await page.goto(`${BASE}/profile`, { waitUntil: 'networkidle' });

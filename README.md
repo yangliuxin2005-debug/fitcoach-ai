@@ -2,9 +2,9 @@
 
 私人 AI 健身教练 + 饮食管理 + 数据追踪（Web）。
 
-当前状态：**Phase 2C 完成 —— 训练计划由规则引擎按档案生成，支持版本管理与真实完成率；档案 / 身体数据 / 饮食 / 训练全部本地持久化，支持 JSON 导出与恢复；尚无真实 AI 与后端。**
+当前状态：**Phase 3A 完成 —— 教练页已接入本地 Node API（DeepSeek）；训练计划由规则引擎按档案生成，支持版本管理与真实完成率；档案 / 身体数据 / 饮食 / 训练全部本地持久化，支持 JSON 导出与恢复。**
 
-技术栈：Vite 8 · React 19 · TypeScript 6 · Tailwind 4 · React Router 7 · Recharts 3 · Lucide · Radix Dialog · Zustand。
+技术栈：Vite 8 · React 19 · TypeScript 6 · Tailwind 4 · React Router 7 · Recharts 3 · Lucide · Radix Dialog · Zustand · Express（本地 Node API）。
 
 ## 文档
 
@@ -15,10 +15,39 @@
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # 前端：http://localhost:5173
+npm run server     # 本地 AI API：http://127.0.0.1:3001
 npm run build      # tsc --noEmit && vite build
 npm run check      # tsc --noEmit && eslint .
 ```
+
+## AI 教练（本地 Node API）
+
+前端**只**调用本机 Node 服务，DeepSeek Key 只存在于 `server/.env`，React 代码里没有任何 Key，也不使用 `VITE_` 前缀。
+
+```bash
+# 终端 1
+npm run dev        # http://localhost:5173
+
+# 终端 2
+npm run server     # http://127.0.0.1:3001
+```
+
+首次配置：
+
+1. 复制 `server/.env.example` 为 `server/.env`
+2. 填入 `DEEPSEEK_API_KEY=...`
+3. 重启 `npm run server`，打开 `/coach` 应显示「本地 AI 已连接」
+
+| 接口 | 说明 |
+| --- | --- |
+| `GET /api/health` | `{ ok, apiKeyConfigured }`，前端用来显示连接状态 |
+| `POST /api/ai/chat` | 入参 `{ message }`，返回 `{ answer, model }` |
+
+- Node 的 CORS 只允许 `http://localhost:5173`，请用这个地址打开页面（不要用 `127.0.0.1:5173`）。
+- 前端统一走 `src/services/aiClient.ts`：70 秒超时、错误分类（网络 / 超时 / HTTP / 空响应）、响应校验。
+- 服务未启动时，教练页会显示「本地服务未连接」，发送后提示 `npm run server`。
+- `npm run test:coach` 使用 Playwright 拦截请求（Mock Provider），不消耗真实额度。
 
 ## 质量检查（需先起 dev server）
 
@@ -31,6 +60,7 @@ npm run test:plan         # 训练计划：生成 / 预览 / 版本 / 完成率 
 npm run test:checkin      # 训练打卡：跨周实例 / 撤销 / 375px
 npm run test:backup       # 导出 / 导入 / 非法文件 / 版本拒绝
 npm run test:persistence  # 迁移 / 损坏数据 / 配额异常 / 存储键隔离
+npm run test:coach        # 教练页：Mock Provider / 加载 / 错误 / 连续对话 / 375px
 npm run test:smoke        # 10 条路由 × 3 种视口：溢出检测 + 控制台错误
 npm run test:ui           # Phase 1 交互回归：22 条断言
 npm run test:a11y         # axe-core：WCAG 2.1 A/AA，8 条路由 × 2 种视口
@@ -57,7 +87,9 @@ npm run test:a11y         # axe-core：WCAG 2.1 A/AA，8 条路由 × 2 种视�
 - `src/domain/` — 纯函数领域层：`profile` / `bodyMetrics` / `nutrition` / `training` / `backup` / `dateKey` / `exerciseCatalog` / `workoutPlan` / `workoutSchedule`，不依赖 React 与存储。
 - `src/stores/` — Zustand + persist，每个业务模块一个 store，独立 storage key 与 schemaVersion。
 - `src/lib/storage/` — 持久化基础设施：容错存储、损坏数据隔离、hydration hook。
-- `src/mocks/` — 仅剩教练演示对话与图表占位；训练计划、动作库、档案、饮食、身体数据均已迁移到 domain / store。
+- `src/services/` — 前端唯一的外部通信层（`aiClient.ts`），不保存任何密钥。
+- `server/` — 本地 Node API（Express），`server/.env` 存放 DeepSeek Key，已被 git 忽略。
+- `src/mocks/` — 仅剩图表占位；训练计划、动作库、档案、饮食、身体数据、教练对话均已接入真实数据。
 - `src/features/*` — 页面私有组合件，跨页复用才上移到 `src/components/`。
 
 ## Git 与远端

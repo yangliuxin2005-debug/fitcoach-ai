@@ -10,12 +10,12 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | **Phase 2C 完成（动态个性化训练计划引擎），等待验收** |
-| 上一阶段 | Phase 2B 个人数据中心与统一持久化 |
-| 下一阶段 | 待定：Phase 3 AI / 或计划执行反馈闭环 |
-| 最近更新 | 2026-11-25 |
+| 当前阶段 | **Phase 3A 完成（教练接入本地 Node API），等待验收** |
+| 上一阶段 | Phase 2C 动态训练计划引擎 |
+| 下一阶段 | 待定：把档案与训练摘要作为上下文传给教练 / 流式输出 |
+| 最近更新 | 2026-11-28 |
 | 阻塞项 | 无 |
-| 回滚点 | git tag `pre-phase-2b`（4ab39d0）；Phase 2C 起点 `2583626` |
+| 回滚点 | git tag `pre-phase-2b`（4ab39d0）；Phase 2C 起点 `2583626`；Phase 3A 起点 `855b468` |
 
 ---
 
@@ -183,6 +183,32 @@
 
 ---
 
+## Phase 3A · 教练接入本地 Node API（2026-11-28 完成）
+
+- [x] A-01 `src/services/aiClient.ts`：唯一出口，70s 超时 + 错误分类 + 响应校验，不接触 Key
+- [x] A-02 Coach 页接入真实请求，保留原有气泡 / 快捷问题 / 移动端布局
+- [x] A-03 加载状态（`aria-busy`）、请求中禁止重复提交、失败气泡 + 重试
+- [x] A-04 健康检查状态：已连接 / 未配置 Key / 未连接，并提示 `npm run server`
+- [x] A-05 移除假的教练对话历史与「模拟回复」文案，空态明确说明本轮不读取数据
+- [x] A-06 `server/.env.example` + `npm run server` 脚本 + README 双终端说明
+- [x] A-07 Mock Provider E2E `test:coach` 26 条；`test:ui` 教练步骤改为拦截真实接口
+- [x] A-08 无 API Key 进入前端：检查 React 源码与构建产物
+
+### Phase 3A 验收结果（真实运行）
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| 类型 + lint | `npm run check` | 通过 |
+| 生产构建 | `npm run build` | 通过 |
+| 教练接入 | `npm run test:coach` | 26/26 |
+| Phase 1 回归 | `npm run test:ui` | 22/22 |
+| 领域单测 | `npm run test:unit` | 96/96 |
+| 其余功能套件 | plan / checkin / profile / metrics / nutrition / backup / persistence | 全绿 |
+| 路由/溢出/控制台 | `npm run test:smoke` | 0 问题 |
+| 无障碍 | `npm run test:a11y` | 无违规 |
+
+---
+
 ## Phase 2C · 动态训练计划引擎（2026-11-25 完成）
 
 - [x] C-01 `domain/exerciseCatalog.ts`：46 个动作的结构化动作库（部位/器材/难度/目标/限制/替换）
@@ -304,3 +330,4 @@
 | 2026-11-25 | Phase 2B.3 完成：饮食 store + 真实饮食页 |
 | 2026-11-25 | Phase 2B.4 完成：数据导出/导入（事务式恢复）+ 持久化容错测试 |
 | 2026-11-25 | Phase 2C 完成：规则驱动训练计划引擎 + 计划版本管理 + 完成率真实分母 |
+| 2026-11-28 | Phase 3A 完成：教练页接入本地 Node API（DeepSeek），含错误/加载/重试与 Mock Provider 测试 |

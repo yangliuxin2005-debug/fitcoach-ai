@@ -1,56 +1,45 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, ShieldAlert, Sparkles } from 'lucide-react';
+import { ArrowUp, CircleAlert, RefreshCw, Server, ShieldAlert, Sparkles, WifiOff } from 'lucide-react';
 import { PageHeader } from '@/app/layout/PageHeader';
 import { Badge } from '@/components/ui/Badge';
-import { coachContext, coachMessages, quickPrompts, type CoachMessageMock } from '@/mocks/coach';
+import { quickPrompts } from '@/mocks/coach';
+import { AIClientError, checkAIService, sendToAI } from '@/services/aiClient';
 import { cn } from '@/lib/cn';
 import { formatCN } from '@/lib/date';
 
-type Message = CoachMessageMock & { safety?: boolean };
+type ServiceState = 'checking' | 'online' | 'offline' | 'no-key';
 
-const safetyReply =
-  '先别继续训练。疼痛不是「练到位」的信号，我也不会在这里判断伤情。请先停止会引发疼痛的动作，48 小时内冰敷、抬高、避免负重；如果疼痛持续、肿胀、影响走路或夜间痛醒，去看运动医学科或康复科。等医生排除问题后，我们再一起把训练改成不刺激该部位的动作。';
-
-function replyFor(text: string): { content: string; safety?: boolean; refs?: Message['refs'] } {
-  if (/疼|痛|伤|肿|麻/.test(text)) {
-    return { content: safetyReply, safety: true };
-  }
-  if (/计划|调整|换|改/.test(text)) {
-    return {
-      content:
-        '可以调。按你现在的数据，最值得改的是把周五的全身代谢换成一次纯有氧，把下肢的容量留给周三。这样本周力量训练的总组数从 16 降到 12，但主项强度不掉。需要我把调整后的周计划生成出来吗？',
-      refs: [
-        { label: '本周完成', value: '3 / 4 次' },
-        { label: '下肢容量', value: '16 组' },
-        { label: '平均 RPE', value: '7.3' },
-      ],
-    };
-  }
-  if (/吃|饮食|蛋白|热量/.test(text)) {
-    return {
-      content:
-        '今天还剩 770 kcal 和 44 g 蛋白。晚餐的三文鱼红薯已经能覆盖 44 g 蛋白，不用额外加餐。如果晚上训练，练后 2 小时内吃完正餐即可，不需要立刻喝蛋白粉。',
-      refs: [
-        { label: '剩余热量', value: '770 kcal' },
-        { label: '剩余蛋白', value: '44 g' },
-      ],
-    };
-  }
-  return {
-    content:
-      '看得出你在稳定执行，这比单次练到力竭更重要。当前计划正在按周推进，恢复指标还在合理范围。建议先保持两周，再评估是否加量。',
-    refs: [
-      { label: '训练量增幅', value: '+16.5%' },
-      { label: '平均 RPE', value: '7.3' },
-    ],
-  };
+interface Message {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  time: string;
+  model?: string;
+  error?: boolean;
+  retryText?: string;
 }
 
+const serviceMeta: Record<ServiceState, { label: string; tone: string; dot: string }> = {
+  checking: { label: '检测本地服务…', tone: 'text-muted', dot: 'bg-line-strong' },
+  online: { label: '本地 AI 已连接', tone: 'text-signal', dot: 'bg-signal' },
+  'no-key': { label: '服务未配置 Key', tone: 'text-warn', dot: 'bg-warn' },
+  offline: { label: '本地服务未连接', tone: 'text-danger', dot: 'bg-danger' },
+};
+
 export default function CoachPage() {
-  const [messages, setMessages] = useState<Message[]>(coachMessages);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
+  const [service, setService] = useState<ServiceState>('checking');
+  const [lastModel, setLastModel] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
+  const inFlight = useRef(false);
+  const counter = useRef(0);
+
+  const nextId = (prefix: string) => {
+    counter.current += 1;
+    return `${prefix}-${counter.current}`;
+  };
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -60,31 +49,71 @@ export default function CoachPage() {
     });
   }, [messages, thinking]);
 
-  const send = (text: string) => {
-    const value = text.trim();
-    if (!value || thinking) return;
-    const now = formatCN(new Date(), 'HH:mm');
-    setMessages((prev) => [
-      ...prev,
-      { id: `u-${Date.now()}`, role: 'user', content: value, time: now },
-    ]);
-    setInput('');
+  useEffect(() => {
+    let active = true;
+    checkAIService().then((health) => {
+      if (!active) return;
+      if (!health) setService('offline');
+      else if (!health.apiKeyConfigured) setService('no-key');
+      else setService('online');
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const runRequest = async (value: string) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setThinking(true);
-    window.setTimeout(() => {
-      const reply = replyFor(value);
+
+    try {
+      const response = await sendToAI(value);
       setMessages((prev) => [
         ...prev,
         {
-          id: `a-${Date.now()}`,
+          id: nextId('a'),
           role: 'assistant',
-          content: reply.content,
+          content: response.answer,
           time: formatCN(new Date(), 'HH:mm'),
-          refs: reply.refs,
-          safety: reply.safety,
+          model: response.model,
         },
       ]);
+      if (response.model) setLastModel(response.model);
+      setService('online');
+    } catch (error) {
+      const message =
+        error instanceof AIClientError ? error.message : '发送失败，请稍后重试';
+      if (error instanceof AIClientError && error.code === 'network') {
+        setService('offline');
+      }
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextId('e'),
+          role: 'assistant',
+          content: message,
+          time: formatCN(new Date(), 'HH:mm'),
+          error: true,
+          retryText: value,
+        },
+      ]);
+    } finally {
       setThinking(false);
-    }, 600);
+      inFlight.current = false;
+    }
+  };
+
+  const send = (text: string) => {
+    const value = text.trim();
+    if (!value || thinking || inFlight.current) return;
+
+    setMessages((prev) => [
+      ...prev,
+      { id: nextId('u'), role: 'user', content: value, time: formatCN(new Date(), 'HH:mm') },
+    ]);
+    setInput('');
+    void runRequest(value);
   };
 
   const onSubmit = (event: FormEvent) => {
@@ -92,30 +121,37 @@ export default function CoachPage() {
     send(input);
   };
 
+  const status = serviceMeta[service];
+
   return (
     <div>
       <PageHeader
-        meta="本地模拟回复"
+        meta="本地 Node API · DeepSeek"
         title="教练"
-        description="回答基于你的档案与本周训练、饮食数据。涉及疼痛、伤病或用药的问题只会给出就医建议，不做诊断。"
+        description="回答由本机 Node 服务转发给模型生成，不经过第三方服务器。涉及疼痛、伤病或用药的问题只会给出就医建议，不做诊断。"
       />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px] lg:gap-8">
         <section className="flex min-w-0 flex-col rounded-panel border border-line bg-surface">
           <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden
-                className="grid size-8 place-items-center rounded-pill bg-ink text-lime"
+                className="grid size-8 shrink-0 place-items-center rounded-pill bg-ink text-lime"
               >
                 <Sparkles size={15} strokeWidth={1.9} />
               </span>
-              <div>
-                <p className="text-[12.5px] font-medium text-ink">FitPilot 教练</p>
-                <p className="text-[10.5px] text-muted">基于最近训练数据</p>
+              <div className="min-w-0">
+                <p className="truncate text-[12.5px] font-medium text-ink">FitPilot 教练</p>
+                <p className="flex items-center gap-1.5 text-[10.5px] text-muted">
+                  <span aria-hidden className={cn('size-1.5 rounded-pill', status.dot)} />
+                  <span className={cn('truncate', status.tone)}>{status.label}</span>
+                </p>
               </div>
             </div>
-            <Badge tone="neutral">非医疗建议</Badge>
+            <Badge tone="neutral" className="shrink-0">
+              非医疗建议
+            </Badge>
           </div>
 
           <div
@@ -127,6 +163,21 @@ export default function CoachPage() {
             tabIndex={0}
             aria-label="对话记录"
           >
+            {messages.length === 0 && !thinking ? (
+              <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
+                <span
+                  aria-hidden
+                  className="grid size-9 place-items-center rounded-pill bg-signal-soft text-signal"
+                >
+                  <Sparkles size={16} strokeWidth={1.9} />
+                </span>
+                <p className="text-[13px] font-medium text-ink">有什么想问教练的？</p>
+                <p className="max-w-[42ch] text-[11.5px] leading-relaxed text-muted">
+                  回答由本地 Node 服务调用模型生成。本轮不会自动读取你的档案、训练和饮食数据。
+                </p>
+              </div>
+            ) : null}
+
             {messages.map((message) =>
               message.role === 'user' ? (
                 <div key={message.id} className="flex justify-end">
@@ -138,41 +189,54 @@ export default function CoachPage() {
                 <div key={message.id} className="flex gap-2.5">
                   <span
                     aria-hidden
-                    className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-pill bg-signal-soft text-signal"
+                    className={cn(
+                      'mt-0.5 grid size-7 shrink-0 place-items-center rounded-pill',
+                      message.error
+                        ? 'bg-danger-soft text-danger'
+                        : 'bg-signal-soft text-signal',
+                    )}
                   >
-                    <Sparkles size={13} strokeWidth={2} />
+                    {message.error ? (
+                      <CircleAlert size={13} strokeWidth={2} />
+                    ) : (
+                      <Sparkles size={13} strokeWidth={2} />
+                    )}
                   </span>
                   <div className="min-w-0 max-w-[88%]">
                     <div
+                      role={message.error ? 'alert' : undefined}
                       className={cn(
-                        'rounded-panel rounded-tl-tight px-3.5 py-2.5 text-[13px] leading-relaxed',
-                        message.safety
-                          ? 'border border-warn/30 bg-warn-soft text-[#6b3f07]'
+                        'rounded-panel rounded-tl-tight px-3.5 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap',
+                        message.error
+                          ? 'border border-danger/25 bg-danger-soft text-danger'
                           : 'bg-sunken text-body',
                       )}
                     >
-                      {message.safety ? (
-                        <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-warn">
-                          <ShieldAlert size={12} strokeWidth={2} aria-hidden />
-                          安全提示
+                      {message.error ? (
+                        <p className="mb-1 flex items-center gap-1.5 text-[11px] font-medium">
+                          <WifiOff size={12} strokeWidth={2} aria-hidden />
+                          发送失败
                         </p>
                       ) : null}
                       {message.content}
                     </div>
-                    {message.refs?.length ? (
-                      <ul className="mt-2 flex flex-wrap gap-1.5">
-                        {message.refs.map((ref) => (
-                          <li
-                            key={ref.label}
-                            className="inline-flex items-center gap-1.5 rounded-pill border border-line px-2 py-1 text-[10.5px]"
-                          >
-                            <span className="text-muted">{ref.label}</span>
-                            <span className="tabular text-ink">{ref.value}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    <p className="mt-1 text-[10px] text-muted">{message.time}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <p className="text-[10px] text-muted">{message.time}</p>
+                      {message.model ? (
+                        <p className="text-[10px] text-muted">· {message.model}</p>
+                      ) : null}
+                      {message.error && message.retryText ? (
+                        <button
+                          type="button"
+                          onClick={() => void runRequest(message.retryText ?? '')}
+                          disabled={thinking}
+                          className="inline-flex items-center gap-1 rounded-pill border border-line px-2 py-0.5 text-[10.5px] text-muted transition-colors hover:border-ink/25 hover:text-ink disabled:opacity-40"
+                        >
+                          <RefreshCw size={10} strokeWidth={2} aria-hidden />
+                          重试
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               ),
@@ -185,7 +249,7 @@ export default function CoachPage() {
                   <span className="size-1.5 animate-bounce rounded-pill bg-line-strong [animation-delay:120ms]" />
                   <span className="size-1.5 animate-bounce rounded-pill bg-line-strong [animation-delay:240ms]" />
                 </span>
-                教练正在看你的数据
+                教练正在思考…
               </div>
             ) : null}
             <div ref={endRef} />
@@ -198,7 +262,8 @@ export default function CoachPage() {
                   <button
                     type="button"
                     onClick={() => send(prompt)}
-                    className="rounded-pill border border-line px-2.5 py-1.5 text-[11.5px] text-muted transition-colors hover:border-ink/25 hover:text-ink"
+                    disabled={thinking}
+                    className="rounded-pill border border-line px-2.5 py-1.5 text-[11.5px] text-muted transition-colors hover:border-ink/25 hover:text-ink disabled:opacity-40"
                   >
                     {prompt}
                   </button>
@@ -234,25 +299,36 @@ export default function CoachPage() {
                 <ArrowUp size={17} strokeWidth={2} aria-hidden />
               </button>
             </form>
-            <p className="mt-2 text-[10.5px] text-muted">
-              Phase 1 为本地模拟回复；Phase 3 接入模型后会流式输出并标注引用来源。
+            <p className="mt-2 text-[10.5px] leading-relaxed text-muted">
+              回答由本机 Node 服务（127.0.0.1:3001）转发模型生成。若提示无法连接，请先在另一个终端运行
+              npm run server。
             </p>
           </div>
         </section>
 
         <aside className="min-w-0 space-y-5">
           <section className="rounded-panel border border-line bg-surface p-4">
-            <h2 className="text-[13px] font-semibold text-ink">教练看到的上下文</h2>
+            <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+              <Server size={13} strokeWidth={2} aria-hidden className="text-muted" />
+              本地 AI 服务
+            </h2>
             <dl className="mt-3 space-y-2.5 text-[12.5px]">
-              {coachContext.map((item) => (
-                <div key={item.label} className="flex items-baseline justify-between gap-3">
-                  <dt className="text-muted">{item.label}</dt>
-                  <dd className="text-right text-ink">{item.value}</dd>
-                </div>
-              ))}
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-muted">状态</dt>
+                <dd className={cn('text-right font-medium', status.tone)}>{status.label}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-muted">接口</dt>
+                <dd className="text-right text-ink">127.0.0.1:3001</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-muted">模型</dt>
+                <dd className="text-right text-ink">{lastModel || '由服务端配置'}</dd>
+              </div>
             </dl>
             <p className="mt-3 border-t border-line pt-3 text-[11px] leading-relaxed text-muted">
-              只发送训练与饮食摘要，不发送姓名、生日与联系方式。
+              本轮只发送你输入的这句话，不发送姓名、档案、训练或饮食数据。API Key 只保存在服务端的
+              server/.env，前端无法访问。
             </p>
           </section>
 
