@@ -2,7 +2,7 @@
 
 私人 AI 健身教练 + 饮食管理 + 数据追踪（Web）。
 
-当前状态：**Phase 3A 完成 —— 教练页已接入本地 Node API（DeepSeek）；训练计划由规则引擎按档案生成，支持版本管理与真实完成率；档案 / 身体数据 / 饮食 / 训练全部本地持久化，支持 JSON 导出与恢复。**
+当前状态：**Phase 3A.2 完成 —— 教练页具备当前会话多轮记忆，并可在逐项授权后携带个人数据上下文；训练计划由规则引擎按档案生成，支持版本管理与真实完成率；档案 / 身体数据 / 饮食 / 训练全部本地持久化，支持 JSON 导出与恢复。**
 
 技术栈：Vite 8 · React 19 · TypeScript 6 · Tailwind 4 · React Router 7 · Recharts 3 · Lucide · Radix Dialog · Zustand · Express（本地 Node API）。
 
@@ -46,6 +46,10 @@ npm run server     # http://127.0.0.1:3001
 
 - Node 的 CORS 只允许 `http://localhost:5173`，请用这个地址打开页面（不要用 `127.0.0.1:5173`）。
 - 前端统一走 `src/services/aiClient.ts`：70 秒超时、错误分类（网络 / 超时 / HTTP / 空响应）、响应校验。
+- 多轮记忆：前端把最近 10 轮（user/assistant）作为 `history` 发送，Node 负责拼接 system + 历史 + 当前问题；客户端无法传入 system 角色。
+- 数据授权：五类数据（档案 / 训练 / 身体 / 饮食 / 运动限制）默认全部关闭，逐项授权，首次开启有明确说明；发送前会展示本次附带的数据摘要，确认后才发送。
+- 隐私：姓名、备注、过敏/忌口、完整食物列表与完整历史都不会发送；撤销授权后下一次请求立即停止携带该类数据。
+- 授权偏好默认只在本次会话有效；只有主动勾选「记住我的选择」才会写入 `fitpilot:coach`。
 - 服务未启动时，教练页会显示「本地服务未连接」，发送后提示 `npm run server`。
 - `npm run test:coach` 使用 Playwright 拦截请求（Mock Provider），不消耗真实额度。
 
@@ -60,7 +64,8 @@ npm run test:plan         # 训练计划：生成 / 预览 / 版本 / 完成率 
 npm run test:checkin      # 训练打卡：跨周实例 / 撤销 / 375px
 npm run test:backup       # 导出 / 导入 / 非法文件 / 版本拒绝
 npm run test:persistence  # 迁移 / 损坏数据 / 配额异常 / 存储键隔离
-npm run test:coach        # 教练页：Mock Provider / 加载 / 错误 / 连续对话 / 375px
+npm run test:server       # Node API：角色 / 轮数 / 上下文白名单 / 体积 / Origin
+npm run test:coach        # 教练页：多轮记忆 / 授权 / 预览 / 错误 / 375px（Mock Provider）
 npm run test:smoke        # 10 条路由 × 3 种视口：溢出检测 + 控制台错误
 npm run test:ui           # Phase 1 交互回归：22 条断言
 npm run test:a11y         # axe-core：WCAG 2.1 A/AA，8 条路由 × 2 种视口
@@ -75,6 +80,7 @@ npm run test:a11y         # axe-core：WCAG 2.1 A/AA，8 条路由 × 2 种视�
 | `fitpilot:nutrition` | 每日目标 + 餐食/饮水 |
 | `fitpilot:training` | 训练打卡记录 |
 | `fitpilot:workout-plans` | 训练计划（含历史版本） |
+| `fitpilot:coach` | 教练授权偏好（仅在主动勾选「记住我的选择」时写入） |
 
 每个 store 独立 `schemaVersion` 与迁移；写入失败或数据损坏时有兜底（原始数据会另存到 `fitpilot:corrupt:*`）。
 完整数据可在「档案 → 数据管理」导出/导入 JSON。
@@ -88,6 +94,7 @@ npm run test:a11y         # axe-core：WCAG 2.1 A/AA，8 条路由 × 2 种视�
 - `src/stores/` — Zustand + persist，每个业务模块一个 store，独立 storage key 与 schemaVersion。
 - `src/lib/storage/` — 持久化基础设施：容错存储、损坏数据隔离、hydration hook。
 - `src/services/` — 前端唯一的外部通信层（`aiClient.ts`），不保存任何密钥。
+- `src/domain/aiContext.ts` — 个人数据白名单构建器；`src/domain/chatHistory.ts` — 多轮历史裁剪。
 - `server/` — 本地 Node API（Express），`server/.env` 存放 DeepSeek Key，已被 git 忽略。
 - `src/mocks/` — 仅剩图表占位；训练计划、动作库、档案、饮食、身体数据、教练对话均已接入真实数据。
 - `src/features/*` — 页面私有组合件，跨页复用才上移到 `src/components/`。

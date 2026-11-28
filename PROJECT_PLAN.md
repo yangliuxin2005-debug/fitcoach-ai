@@ -1260,4 +1260,72 @@ UI 行为：发送后进入 loading（`aria-busy`、按钮禁用、快捷问题�
 2. **无流式**：长回答要等完整响应。
 3. **CORS 仅限 localhost:5173**：用 127.0.0.1:5173 打开页面会被浏览器拦截。
 4. **服务端未做 Origin 白名单校验**：跨站请求仍会到达服务端（浏览器会阻止读取响应），如需严格防护应在 Node 里拒绝不匹配的 Origin。
+---
+
+## 附录 F · Phase 3A.2：多轮记忆与个人数据上下文（2026-11-28）
+
+### F.1 多轮记忆链路
+
+```
+messages(前端 state, 含 error 标记)
+  └─ buildHistory(): 丢弃 error / 过滤非法角色 / 取最近 10 轮 / 单条 2000 字 / 总 6000 字 / 排除当前问题
+      └─ POST { message, history }
+          └─ server: [system, system(context)?, ...history, user]
+```
+
+- 历史只存在前端内存，刷新即清空；Node 不保存任何会话。
+- 前端永远不会发送 `system` / `developer`；服务端对非法角色返回 400。
+- 历史以角色数组传递，不拼成一段字符串，模型能区分谁说了什么。
+- 清空会话会丢掉全部消息，下一次请求的 history 为空。
+
+### F.2 授权机制
+
+五类独立授权：个人档案、训练计划与记录、身体指标、饮食记录、运动限制（敏感，单独开关）。
+
+- 默认全部关闭；普通聊天不需要任何授权。
+- 首次开启任一类会弹出说明：数据将离开浏览器，经本地 Node 转发给 DeepSeek。
+- 授权默认只在本次会话有效；只有主动勾选「记住我的选择」才写入 `fitpilot:coach`。
+- 关闭某一类后，后续请求立即不再携带；失败重试也只沿用仍然开启的类别。
+- 发送前弹出摘要（label: value），可「确认发送」或「不带数据发送」。
+
+### F.3 上下文白名单
+
+| 类别 | 字段 |
+| --- | --- |
+| profile | age, heightCm, goal, level, activityLevel, daysPerWeek, minutesPerSession, equipment, diet, dailyBudget |
+| training | split, planVersion, weeklySchedule[{weekday,title,minutes}], sessions7d, sessions30d, monthDays, completionRate |
+| metrics | latestWeightKg, recentWeightChangeKg, bodyFatPct, waistCm |
+| nutrition | calorieTarget, proteinTargetG, carbsTargetG, fatTargetG, waterTargetMl, averageKcal7d, averageProteinG7d, loggedDays7d |
+| limitations | restrictedAreas |
+
+**不发送**：姓名、性别、过敏/忌口、自由文本备注、完整食物名称与逐条记录、完整训练历史、localStorage 原样数据。
+缺失数据不补零，摘要里标注「未记录 / 未设置」，服务端的 system prompt 也要求模型明说缺失。
+
+### F.4 服务端校验
+
+`server/validation.cjs`（纯函数）在调用 DeepSeek 之前完成：
+
+1. `message` 必填、≤4000 字符。
+2. `history` ≤20 条、每条 ≤2000 字符、总 ≤8000 字符，角色仅 `user` / `assistant`，去掉开头孤立的 assistant。
+3. `context` 只允许五个类别与各自字段；未知类别/字段直接 400，字段类型与数值范围逐一校验，序列化后 ≤4KB。
+4. `contextCategories` 必须覆盖 context 的所有类别，否则 400（防止绕过前端多带数据）。
+5. 请求体 ≤64KB（413），非法 JSON 400。
+6. Origin 必须为空（curl）或 `http://localhost:5173`，否则 403。
+7. 只在服务端拼 system prompt；客户端无法注入系统提示词。
+8. 日志只记录状态码与错误名，不记录消息、历史或上下文。
+
+### F.5 隐私边界
+
+- 不做跨会话长期记忆，不建服务端用户数据库。
+- 用户数据不写入任何远程存储，只随单次请求传输。
+- 撤销授权立即生效；代码里没有「曾经授权过就沿用」的分支。
+- 清除浏览器数据即可清除 `fitpilot:coach` 中的授权偏好。
+
+### F.6 已知限制
+
+1. **无流式输出**：长回答仍需等待完整响应。
+2. **刷新丢失会话**：历史只在前端内存，未做会话持久化（本阶段刻意不做长期记忆）。
+3. **训练反馈未纳入**：训练备注里的难度感受属于自由文本，为避免泄露刻意不发送，因此模型看不到「太吃力」这类反馈。
+4. **无上下文可视化回放**：发送后无法再次查看当次具体 payload，只能看到类别与摘要。
+5. **服务端未做速率限制**：本地单人使用暂不需要，若开放给局域网应补上。
 

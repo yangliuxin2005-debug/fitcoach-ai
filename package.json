@@ -18,11 +18,12 @@
     "test:plan": "node scripts/plan.mjs",
     "test:backup": "node scripts/backup.mjs",
     "test:persistence": "node scripts/persistence.mjs",
-    "test:all": "npm run test:unit && npm run test:profile && npm run test:metrics && npm run test:nutrition && npm run test:plan && npm run test:checkin && npm run test:backup && npm run test:persistence && npm run test:coach",
+    "test:all": "npm run test:unit && npm run test:profile && npm run test:metrics && npm run test:nutrition && npm run test:plan && npm run test:checkin && npm run test:backup && npm run test:persistence && npm run test:server && npm run test:coach",
     "test:ui": "node scripts/interact.mjs",
     "test:a11y": "node scripts/a11y.mjs",
     "server": "node server/index.cjs",
-    "test:coach": "node scripts/coach.mjs"
+    "test:coach": "node scripts/coach.mjs",
+    "test:server": "node scripts/server.mjs"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.0",

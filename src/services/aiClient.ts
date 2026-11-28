@@ -38,9 +38,23 @@ export interface AIHealth {
   apiKeyConfigured: boolean;
 }
 
+/** 只允许这两种角色；system / developer 永远不会从客户端发出 */
+export type AIRole = 'user' | 'assistant';
+
+export interface AIHistoryItem {
+  role: AIRole;
+  content: string;
+}
+
 export interface SendToAIOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** 当前问题之前的多轮对话（由调用方裁剪，服务端会再次校验） */
+  history?: AIHistoryItem[];
+  /** 经白名单构建的个人数据上下文 */
+  context?: unknown;
+  /** 本次实际授权并附带的类别 */
+  contextCategories?: string[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -85,10 +99,33 @@ export async function sendToAI(message: string, options: SendToAIOptions = {}): 
   options.signal?.addEventListener('abort', onExternalAbort);
 
   try {
+    const payload: Record<string, unknown> = { message: text };
+
+    if (options.history && options.history.length > 0) {
+      payload.history = options.history
+        .filter(
+          (item) =>
+            (item.role === 'user' || item.role === 'assistant') &&
+            typeof item.content === 'string' &&
+            item.content.trim().length > 0,
+        )
+        .map((item) => ({ role: item.role, content: item.content.trim() }));
+    }
+
+    const categories = options.contextCategories ?? [];
+    const hasContext =
+      typeof options.context === 'object' &&
+      options.context !== null &&
+      Object.keys(options.context as Record<string, unknown>).length > 0;
+    if (hasContext && categories.length > 0) {
+      payload.context = options.context;
+      payload.contextCategories = categories;
+    }
+
     const response = await fetch(AI_CHAT_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text }),
+      body: JSON.stringify(payload),
       signal: controller.signal,
     });
 

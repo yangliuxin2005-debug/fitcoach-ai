@@ -10,12 +10,12 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | **Phase 3A 完成（教练接入本地 Node API），等待验收** |
-| 上一阶段 | Phase 2C 动态训练计划引擎 |
-| 下一阶段 | 待定：把档案与训练摘要作为上下文传给教练 / 流式输出 |
+| 当前阶段 | **Phase 3A.2 完成（多轮记忆 + 个人数据上下文），等待验收** |
+| 上一阶段 | Phase 3A 教练接入本地 Node API |
+| 下一阶段 | 待定：流式输出 / 会话历史持久化 / 训练反馈闭环 |
 | 最近更新 | 2026-11-28 |
 | 阻塞项 | 无 |
-| 回滚点 | git tag `pre-phase-2b`（4ab39d0）；Phase 2C 起点 `2583626`；Phase 3A 起点 `855b468` |
+| 回滚点 | git tag `pre-phase-2b`（4ab39d0）；Phase 2C 起点 `2583626`；Phase 3A 起点 `855b468`；Phase 3A.2 起点 `9cee407` |
 
 ---
 
@@ -183,6 +183,35 @@
 
 ---
 
+## Phase 3A.2 · 多轮记忆与个人数据上下文（2026-11-28 完成）
+
+- [x] B-01 `domain/chatHistory.ts`：最近 10 轮裁剪、角色白名单、单条/总长限制、排除当前问题
+- [x] B-02 `aiClient.sendToAI` 支持 `history / context / contextCategories`，旧调用保持兼容
+- [x] B-03 `server/validation.cjs`：历史与上下文校验、字段类型/范围、类别一致性、体积限制
+- [x] B-04 `server/index.cjs`：system prompt 由服务端构造，历史按角色拼接，禁止客户端 system
+- [x] B-05 `domain/aiContext.ts`：五类白名单上下文 + 发送前摘要，不含姓名/备注/食物明细
+- [x] B-06 `stores/coachPrefsStore.ts`：`fitpilot:coach`，默认会话内有效，主动「记住」才持久化
+- [x] B-07 Coach 页：授权弹窗、首次说明、逐项开关、状态栏、发送前预览、清空会话、每轮数据标识
+- [x] B-08 撤销授权后立即停止附带；失败重试只沿用仍被授权的类别
+- [x] B-09 Origin 白名单与 64kb 请求体限制；Node 日志不含用户内容
+- [x] B-10 单测 +27（共 123）、`test:server` 22 条、`test:coach` 52 条
+
+### Phase 3A.2 验收结果（真实运行）
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| 类型 + lint | `npm run check` | 通过 |
+| 生产构建 | `npm run build` | 通过 |
+| 领域单测 | `npm run test:unit` | **123/123** |
+| Node API 校验 | `npm run test:server` | 22/22 |
+| 教练页 E2E | `npm run test:coach` | 52/52 |
+| Phase 1 回归 | `npm run test:ui` | 22/22 |
+| plan / checkin / profile / metrics / nutrition / backup / persistence | 对应脚本 | 18 / 40 / 14 / 15 / 18 / 19 / 8 |
+| 路由/溢出/控制台 | `npm run test:smoke` | 0 问题 |
+| 无障碍 | `npm run test:a11y` | 无违规 |
+
+---
+
 ## Phase 3A · 教练接入本地 Node API（2026-11-28 完成）
 
 - [x] A-01 `src/services/aiClient.ts`：唯一出口，70s 超时 + 错误分类 + 响应校验，不接触 Key
@@ -331,3 +360,4 @@
 | 2026-11-25 | Phase 2B.4 完成：数据导出/导入（事务式恢复）+ 持久化容错测试 |
 | 2026-11-25 | Phase 2C 完成：规则驱动训练计划引擎 + 计划版本管理 + 完成率真实分母 |
 | 2026-11-28 | Phase 3A 完成：教练页接入本地 Node API（DeepSeek），含错误/加载/重试与 Mock Provider 测试 |
+| 2026-11-28 | Phase 3A.2 完成：多轮会话记忆 + 五类数据逐项授权 + 发送前预览 |
