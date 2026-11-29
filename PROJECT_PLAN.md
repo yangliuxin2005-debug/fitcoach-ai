@@ -1329,3 +1329,87 @@ messages(前端 state, 含 error 标记)
 4. **无上下文可视化回放**：发送后无法再次查看当次具体 payload，只能看到类别与摘要。
 5. **服务端未做速率限制**：本地单人使用暂不需要，若开放给局域网应补上。
 
+
+
+---
+
+## 附录 G · Phase 3B：AI 个性化训练规划（2026-11-29）
+
+### G.1 完整链路
+
+```
+用户自然语言
+  → AiPlanDialog（数据授权 + 需求描述）
+  → POST /api/ai/workout-plan（message + history + context）
+  → DeepSeek 只返回结构化建议
+  → Zod 校验（服务端）+ 运行时校验（前端）
+  → 参数差异 + 用户选择（采用 / 保留）
+  → workoutPlan.ts 规则引擎生成真实计划
+  → validateGeneratedPlan 安全闸门
+  → PlanPreviewDialog（AI 摘要 + 真实训练内容）
+  → 用户确认 →（可选）写 Profile + workoutPlanStore 新版本
+```
+
+AI 不返回、也不能返回可执行计划；服务端只接受 message/history/context，system prompt 固定。
+
+### G.2 建议 JSON 结构
+
+```json
+{
+  "summary": "…",
+  "goalAnalysis": "…",
+  "trainingApproach": "…",
+  "recommendedSettings": { "goal": "muscle_gain", "daysPerWeek": 3, "minutesPerSession": 45 },
+  "focusGroups": ["chest", "back"],
+  "reasons": ["…"],
+  "recoveryAdvice": ["…"],
+  "safetyWarnings": ["…"],
+  "followUpQuestions": ["…"]
+}
+```
+
+服务端约束：goal ∈ 项目目标枚举；daysPerWeek 2–6；minutesPerSession ∈ {30,45,60,75,90}；focusGroups ∈ 10 个受支持肌群且最多 4 个；文本 ≤600 字、数组 ≤6 条；未知字段丢弃（Zod 默认 strip），因此即使模型多返回 exerciseIds / plan 也不会进入前端。
+
+### G.3 数据授权
+
+复用 `aiContext.ts` 与 `coachPrefsStore`：
+
+- 默认不勾选任何类别；未授权时不发送 context。
+- 勾选后首次需要单独勾选同意说明（与 Coach 页同一句话），否则「生成训练建议」不可点。
+- 只发送勾选类别，且不含姓名、备注、过敏/忌口、完整食物列表。
+
+### G.4 参数确认
+
+- `diffParameters` 只比较 AI 明确给出的字段，展示「当前 → 推荐」。
+- 默认选中「采用 AI 推荐设置」（仅当确有变化）；可选「保留当前档案设置」。
+- **确认计划之前不写 Profile**；只有最终点「确认启用」且选择采用时，才把 goal/daysPerWeek/minutesPerSession 写回 `profileStore`。
+
+### G.5 规则引擎与安全检查
+
+`generateWorkoutPlan` 仍是唯一生成器；`validateGeneratedPlan` 在保存前复核：
+
+1. 训练日数量等于确认参数。
+2. dayIndex 唯一且 0–6；训练实例 ID 不重复。
+3. 每个动作存在于 `exerciseCatalog`。
+4. 器材与档案匹配。
+5. 不与运动限制冲突。
+6. 新手不出现 advanced 动作、组数 1–6。
+7. 单日预计时长不超过确认时长 + 10 分钟。
+
+任一项失败 → 显示原因且不写任何 Store。
+
+### G.6 版本与写入时机
+
+- 无计划 → 版本 1，今天生效。
+- 已有计划 → 版本 +1，默认下周一，可在预览里勾选立即生效。
+- 训练记录永远独立，`makeWorkoutId` 与去重规则未改。
+- 取消预览 / 请求失败 / 检查失败：Profile、Plan Store、Training Store 都不变。
+
+### G.7 已知限制
+
+1. **无流式**：建议生成要等完整 JSON。
+2. **AI 建议不保证最优**：只是参数级建议，最终由规则引擎决定动作与容量。
+3. **重点肌群只影响解释**：规则引擎的分化由天数与模板决定，不按 focusGroups 重新排课；重点肌群目前用于展示与解释，不改变训练日结构。
+4. **不修改历史计划**：新计划只新增版本，不会重排已完成训练。
+5. **真实模型输出未自动化验证**：测试用 Mock Provider，真实 DeepSeek 的 JSON 稳定性需要人工验证。
+6. **规划对话框不支持多轮追问**：一次描述一次建议；追问请回 Coach 聊天。

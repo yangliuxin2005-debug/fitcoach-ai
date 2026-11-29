@@ -42,7 +42,8 @@ npm run server     # http://127.0.0.1:3001
 | 接口 | 说明 |
 | --- | --- |
 | `GET /api/health` | `{ ok, apiKeyConfigured }`，前端用来显示连接状态 |
-| `POST /api/ai/chat` | 入参 `{ message }`，返回 `{ answer, model }` |
+| `POST /api/ai/chat` | 入参 `{ message, history?, context?, contextCategories? }`，返回 `{ answer, model }` |
+| `POST /api/ai/workout-plan` | 入参同上，返回 `{ recommendation, model }`；只给训练参数建议，不返回可执行计划 |
 
 - Node 的 CORS 只允许 `http://localhost:5173`，请用这个地址打开页面（不要用 `127.0.0.1:5173`）。
 - 前端统一走 `src/services/aiClient.ts`：70 秒超时、错误分类（网络 / 超时 / HTTP / 空响应）、响应校验。
@@ -51,7 +52,8 @@ npm run server     # http://127.0.0.1:3001
 - 隐私：姓名、备注、过敏/忌口、完整食物列表与完整历史都不会发送；撤销授权后下一次请求立即停止携带该类数据。
 - 授权偏好默认只在本次会话有效；只有主动勾选「记住我的选择」才会写入 `fitpilot:coach`。
 - 服务未启动时，教练页会显示「本地服务未连接」，发送后提示 `npm run server`。
-- `npm run test:coach` 使用 Playwright 拦截请求（Mock Provider），不消耗真实额度。
+- **AI 训练规划**：AI 只输出结构化建议（目标 / 天数 / 时长 / 重点肌群 / 理由 / 恢复 / 安全提示），服务端用 Zod 校验；最终计划由 `workoutPlan.ts` 规则引擎生成，保存前还会做器材、限制、时长、新手强度与实例 ID 检查。AI 不会自动写入计划或档案。
+- `npm run test:coach` / `npm run test:aiplan` 使用 Playwright 拦截请求（Mock Provider），不消耗真实额度。
 
 ## 质量检查（需先起 dev server）
 
@@ -66,6 +68,7 @@ npm run test:backup       # 导出 / 导入 / 非法文件 / 版本拒绝
 npm run test:persistence  # 迁移 / 损坏数据 / 配额异常 / 存储键隔离
 npm run test:server       # Node API：角色 / 轮数 / 上下文白名单 / 体积 / Origin
 npm run test:coach        # 教练页：多轮记忆 / 授权 / 预览 / 错误 / 375px（Mock Provider）
+npm run test:aiplan       # AI 训练规划：建议 / 参数确认 / 规则引擎 / 安全检查 / 版本
 npm run test:smoke        # 10 条路由 × 3 种视口：溢出检测 + 控制台错误
 npm run test:ui           # Phase 1 交互回归：22 条断言
 npm run test:a11y         # axe-core：WCAG 2.1 A/AA，8 条路由 × 2 种视口

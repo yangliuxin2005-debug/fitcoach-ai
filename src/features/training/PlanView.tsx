@@ -30,6 +30,7 @@ import { useToastStore } from '@/stores/toastStore';
 import { useTrainingStore } from '@/stores/trainingStore';
 import { useWorkoutPlanStore } from '@/stores/workoutPlanStore';
 import { PlanPreviewDialog } from './PlanPreviewDialog';
+import { AiPlanDialog } from './AiPlanDialog';
 
 const statusLabel: Record<WeekDay['status'], string> = {
   done: '已完成',
@@ -78,6 +79,7 @@ export function PlanView() {
 
   const [preview, setPreview] = useState<{ plan: WorkoutPlan; mode: 'create' | 'view' } | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
 
   const weightKg = latestWeight(entries)?.value ?? null;
   const today = toDateKey(new Date());
@@ -131,9 +133,15 @@ export function PlanView() {
           </ul>
           <div className="mt-5 flex flex-wrap gap-2">
             {profileReady ? (
-              <Button variant="primary" onClick={buildPreview}>
-                生成我的训练计划
-              </Button>
+              <>
+                <Button variant="primary" onClick={buildPreview}>
+                  生成我的训练计划
+                </Button>
+                <Button variant="secondary" onClick={() => setAiOpen(true)}>
+                  <Sparkles size={15} strokeWidth={1.9} aria-hidden />
+                  让 AI 帮我定制
+                </Button>
+              </>
             ) : (
               <Link
                 to="/profile"
@@ -163,6 +171,8 @@ export function PlanView() {
           mode="create"
           onConfirm={confirmPlan}
         />
+
+        {aiOpen ? <AiPlanDialog open onOpenChange={() => setAiOpen(false)} /> : null}
       </div>
     );
   }
@@ -274,7 +284,11 @@ export function PlanView() {
           <span className="text-[11.5px] text-muted">
             本周按 {formatMonthDay(week[0].date)} – {formatMonthDay(week[6].date)} 计算
           </span>
-          <span className="ml-auto flex gap-2">
+          <span className="ml-auto flex flex-wrap gap-2">
+            <Button variant="primary" size="sm" onClick={() => setAiOpen(true)}>
+              <Sparkles size={14} strokeWidth={1.9} aria-hidden />
+              AI 定制
+            </Button>
             <Button variant="secondary" size="sm" onClick={() => setHistoryOpen(true)}>
               <History size={14} strokeWidth={1.9} aria-hidden />
               历史版本
@@ -394,6 +408,8 @@ export function PlanView() {
           mode="view"
         />
       ) : null}
+
+      {aiOpen ? <AiPlanDialog open onOpenChange={() => setAiOpen(false)} /> : null}
     </div>
   );
 }

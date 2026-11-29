@@ -7,11 +7,13 @@
 export const AI_API_ORIGIN = 'http://127.0.0.1:3001';
 export const AI_CHAT_ENDPOINT = `${AI_API_ORIGIN}/api/ai/chat`;
 export const AI_HEALTH_ENDPOINT = `${AI_API_ORIGIN}/api/health`;
+export const AI_PLAN_ENDPOINT = `${AI_API_ORIGIN}/api/ai/workout-plan`;
 
 /** 前端界面地址（Node 服务的 CORS 只允许这一个来源） */
 export const WEB_ORIGIN = 'http://localhost:5173';
 
 const DEFAULT_TIMEOUT_MS = 70_000;
+const PLAN_TIMEOUT_MS = 75_000;
 const HEALTH_TIMEOUT_MS = 3_000;
 
 export type AIErrorCode = 'network' | 'timeout' | 'aborted' | 'http' | 'invalid-response';
@@ -76,17 +78,40 @@ function isAbortError(error: unknown): boolean {
   );
 }
 
-/**
- * 发送一条消息给本地 Node 服务，返回 AI 回答。
- * 所有失败都会抛出 AIClientError，message 可直接展示给用户。
- */
-export async function sendToAI(message: string, options: SendToAIOptions = {}): Promise<AIResponse> {
-  const text = message.trim();
-  if (!text) {
-    throw new AIClientError('invalid-response', '请先输入问题再发送');
+function buildPayload(message: string, options: SendToAIOptions): Record<string, unknown> {
+  const payload: Record<string, unknown> = { message };
+
+  if (options.history && options.history.length > 0) {
+    payload.history = options.history
+      .filter(
+        (item) =>
+          (item.role === 'user' || item.role === 'assistant') &&
+          typeof item.content === 'string' &&
+          item.content.trim().length > 0,
+      )
+      .map((item) => ({ role: item.role, content: item.content.trim() }));
   }
 
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const categories = options.contextCategories ?? [];
+  const hasContext =
+    typeof options.context === 'object' &&
+    options.context !== null &&
+    Object.keys(options.context as Record<string, unknown>).length > 0;
+
+  if (hasContext && categories.length > 0) {
+    payload.context = options.context;
+    payload.contextCategories = categories;
+  }
+
+  return payload;
+}
+
+async function runAIRequest(
+  endpoint: string,
+  payload: Record<string, unknown>,
+  options: SendToAIOptions,
+  timeoutMs: number,
+): Promise<unknown> {
   const controller = new AbortController();
   let timedOut = false;
 
@@ -99,30 +124,7 @@ export async function sendToAI(message: string, options: SendToAIOptions = {}): 
   options.signal?.addEventListener('abort', onExternalAbort);
 
   try {
-    const payload: Record<string, unknown> = { message: text };
-
-    if (options.history && options.history.length > 0) {
-      payload.history = options.history
-        .filter(
-          (item) =>
-            (item.role === 'user' || item.role === 'assistant') &&
-            typeof item.content === 'string' &&
-            item.content.trim().length > 0,
-        )
-        .map((item) => ({ role: item.role, content: item.content.trim() }));
-    }
-
-    const categories = options.contextCategories ?? [];
-    const hasContext =
-      typeof options.context === 'object' &&
-      options.context !== null &&
-      Object.keys(options.context as Record<string, unknown>).length > 0;
-    if (hasContext && categories.length > 0) {
-      payload.context = options.context;
-      payload.contextCategories = categories;
-    }
-
-    const response = await fetch(AI_CHAT_ENDPOINT, {
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -141,14 +143,7 @@ export async function sendToAI(message: string, options: SendToAIOptions = {}): 
       );
     }
 
-    const answer = isRecord(data) && typeof data.answer === 'string' ? data.answer.trim() : '';
-    if (!answer) {
-      throw new AIClientError('invalid-response', 'AI 返回了空内容，请重试一次');
-    }
-
-    const model = isRecord(data) && typeof data.model === 'string' ? data.model : '';
-
-    return { answer, model };
+    return data;
   } catch (error) {
     if (error instanceof AIClientError) throw error;
 
@@ -172,6 +167,56 @@ export async function sendToAI(message: string, options: SendToAIOptions = {}): 
   }
 }
 
+/**
+ * 发送一条消息给本地 Node 服务，返回 AI 回答。
+ * 所有失败都会抛出 AIClientError，message 可直接展示给用户。
+ */
+export async function sendToAI(message: string, options: SendToAIOptions = {}): Promise<AIResponse> {
+  const text = message.trim();
+  if (!text) throw new AIClientError('invalid-response', '请先输入问题再发送');
+
+  const data = await runAIRequest(
+    AI_CHAT_ENDPOINT,
+    buildPayload(text, options),
+    options,
+    options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+  );
+
+  const answer = isRecord(data) && typeof data.answer === 'string' ? data.answer.trim() : '';
+  if (!answer) throw new AIClientError('invalid-response', 'AI 返回了空内容，请重试一次');
+
+  const model = isRecord(data) && typeof data.model === 'string' ? data.model : '';
+
+  return { answer, model };
+}
+
+/**
+ * 请求 AI 训练建议。返回原始 recommendation，交由 domain 层做结构校验。
+ * 生成时间比普通对话长，单独使用更长的超时。
+ */
+export async function requestWorkoutPlan(
+  message: string,
+  options: SendToAIOptions = {},
+): Promise<{ recommendation: unknown; model: string }> {
+  const text = message.trim();
+  if (!text) throw new AIClientError('invalid-response', '请先描述你的训练需求');
+
+  const data = await runAIRequest(
+    AI_PLAN_ENDPOINT,
+    buildPayload(text, options),
+    options,
+    options.timeoutMs ?? PLAN_TIMEOUT_MS,
+  );
+
+  if (!isRecord(data) || data.recommendation === undefined) {
+    throw new AIClientError('invalid-response', 'AI 没有返回训练建议，请重试');
+  }
+
+  return {
+    recommendation: data.recommendation,
+    model: typeof data.model === 'string' ? data.model : '',
+  };
+}
 /**
  * 探测本地 Node 服务是否可用。返回 null 表示连不上。
  * 只读健康检查，不发送任何用户内容。

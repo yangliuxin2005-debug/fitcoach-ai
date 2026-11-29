@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CalendarClock, Repeat } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -15,6 +15,8 @@ type PlanPreviewDialogProps = {
   mode: 'create' | 'view';
   onConfirm?: (plan: WorkoutPlan, immediate: boolean) => void;
   allowImmediate?: boolean;
+  /** AI 规划建议等附加内容，渲染在实际训练内容之前 */
+  insight?: ReactNode;
 };
 
 export function PlanPreviewDialog({
@@ -24,6 +26,7 @@ export function PlanPreviewDialog({
   mode,
   onConfirm,
   allowImmediate = false,
+  insight,
 }: PlanPreviewDialogProps) {
   const [immediate, setImmediate] = useState(false);
 
@@ -56,6 +59,7 @@ export function PlanPreviewDialog({
         }
       >
         <div className="space-y-4">
+          {insight}
           <div className="grid grid-cols-2 gap-3 rounded-tight bg-sunken px-4 py-3 sm:grid-cols-4">
             {[
               ['频率', `每周 ${plan.daysPerWeek} 练`],

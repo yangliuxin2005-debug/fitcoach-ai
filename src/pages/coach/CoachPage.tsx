@@ -3,6 +3,7 @@ import {
   ArrowUp,
   CircleAlert,
   Database,
+  Dumbbell,
   RefreshCw,
   Server,
   ShieldAlert,
@@ -25,6 +26,7 @@ import {
   type ContextCategory,
 } from '@/domain/aiContext';
 import { buildHistory } from '@/domain/chatHistory';
+import { AiPlanDialog } from '@/features/training/AiPlanDialog';
 import { useBodyMetricsStore } from '@/stores/bodyMetricsStore';
 import { useCoachPrefsStore } from '@/stores/coachPrefsStore';
 import { useNutritionStore } from '@/stores/nutritionStore';
@@ -46,6 +48,8 @@ interface Message {
   error?: boolean;
   retryText?: string;
   contextCategories?: ContextCategory[];
+  /** 用户这句需求像是在要训练计划时，提供一个进入规划流程的入口 */
+  suggestPlan?: string;
 }
 
 const serviceMeta: Record<ServiceState, { label: string; tone: string; dot: string }> = {
@@ -85,6 +89,8 @@ export default function CoachPage() {
   const [consentFor, setConsentFor] = useState<ContextCategory | null>(null);
   const [previewFor, setPreviewFor] = useState<string | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [planPrompt, setPlanPrompt] = useState('');
 
   const endRef = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
@@ -138,6 +144,9 @@ export default function CoachPage() {
       messages.filter((message) => !message.error),
       { exclude: value },
     );
+    const wantsPlan =
+      /计划|安排|方案|分化|定制/.test(value) &&
+      /帮我|给我|制定|做一份|安排|定制|重新|优化/.test(value);
 
     try {
       const withContext = categories.length > 0;
@@ -159,6 +168,7 @@ export default function CoachPage() {
           time: formatCN(new Date(), 'HH:mm'),
           model: response.model,
           contextCategories: categories,
+          suggestPlan: wantsPlan ? value : undefined,
         },
       ]);
       if (response.model) setLastModel(response.model);
@@ -299,6 +309,17 @@ export default function CoachPage() {
         description="回答由本机 Node 服务转发给模型生成。只有你明确授权的数据才会附带发送；涉及疼痛、伤病或用药的问题只会给出就医建议，不做诊断。"
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setPlanPrompt('帮我制定一份适合我的训练计划');
+                setPlanOpen(true);
+              }}
+            >
+              <Dumbbell size={14} strokeWidth={1.9} aria-hidden />
+              AI 定制训练计划
+            </Button>
             <Button variant="secondary" size="sm" onClick={() => setAuthOpen(true)}>
               <Database size={14} strokeWidth={1.9} aria-hidden />
               个人数据
@@ -448,6 +469,20 @@ export default function CoachPage() {
                         </button>
                       ) : null}
                     </div>
+
+                    {message.suggestPlan ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlanPrompt(message.suggestPlan ?? '');
+                          setPlanOpen(true);
+                        }}
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-tight border border-signal/40 bg-signal-soft px-3 py-1.5 text-[11.5px] font-medium text-signal-deep transition-colors hover:border-signal"
+                      >
+                        <Dumbbell size={12} strokeWidth={2} aria-hidden />
+                        查看训练计划建议
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               ),
@@ -476,6 +511,19 @@ export default function CoachPage() {
 
           <div className="border-t border-line p-3 sm:p-4">
             <ul className="mb-2.5 flex flex-wrap gap-1.5">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlanPrompt('帮我制定一份适合我的训练计划');
+                    setPlanOpen(true);
+                  }}
+                  disabled={thinking}
+                  className="rounded-pill border border-signal/40 bg-signal-soft px-2.5 py-1.5 text-[11.5px] font-medium text-signal-deep transition-colors hover:border-signal disabled:opacity-40"
+                >
+                  帮我制定专属训练计划
+                </button>
+              </li>
               {quickPrompts.map((prompt) => (
                 <li key={prompt}>
                   <button
@@ -721,6 +769,14 @@ export default function CoachPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {planOpen ? (
+        <AiPlanDialog
+          open
+          initialPrompt={planPrompt}
+          onOpenChange={() => setPlanOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

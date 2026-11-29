@@ -10,12 +10,12 @@
 
 | 项 | 值 |
 | --- | --- |
-| 当前阶段 | **Phase 3A.2 完成（多轮记忆 + 个人数据上下文），等待验收** |
-| 上一阶段 | Phase 3A 教练接入本地 Node API |
-| 下一阶段 | 待定：流式输出 / 会话历史持久化 / 训练反馈闭环 |
-| 最近更新 | 2026-11-28 |
+| 当前阶段 | **Phase 3B 完成（AI 个性化训练规划），等待验收** |
+| 上一阶段 | Phase 3A.2 多轮记忆与个人数据上下文 |
+| 下一阶段 | 待定：AI 复盘执行反馈 / 流式输出 / 会话持久化 |
+| 最近更新 | 2026-11-29 |
 | 阻塞项 | 无 |
-| 回滚点 | git tag `pre-phase-2b`（4ab39d0）；Phase 2C 起点 `2583626`；Phase 3A 起点 `855b468`；Phase 3A.2 起点 `9cee407` |
+| 回滚点 | git tag `pre-phase-2b`（4ab39d0）；Phase 2C 起点 `2583626`；Phase 3A 起点 `855b468`；Phase 3A.2 起点 `9cee407`；Phase 3B 起点 `b8011b3` |
 
 ---
 
@@ -180,6 +180,36 @@
 | `npm run test:checkin` | 40/40 |
 | `npm run test:ui` | 22/22 |
 | smoke / a11y | 通过 / 16 组无违规 |
+
+---
+
+## Phase 3B · AI 个性化训练规划（2026-11-29 完成）
+
+- [x] C-01 `server/workoutRecommendation.cjs`：固定 system prompt + Zod Schema + JSON 解析（含代码块）
+- [x] C-02 `POST /api/ai/workout-plan`：复用请求校验，只返回建议，不返回可执行计划
+- [x] C-03 `domain/aiWorkoutPlan.ts`：建议运行时校验、参数差异、临时档案、保存前安全检查
+- [x] C-04 `AiPlanDialog`：需求描述 + 快捷描述 + 数据授权 + AI 建议评审 + 参数选择 + 规则引擎预览
+- [x] C-05 `PlanPreviewDialog` 新增 `insight` 槽位，复用同一套计划预览
+- [x] C-06 训练页入口（空状态 + 当前计划）；Coach 页入口 + 意图识别 CTA
+- [x] C-07 规则引擎仍是唯一计划生成器；保存前检查动作/器材/限制/时长/组数/实例 ID
+- [x] C-08 确认后才写 Profile（仅采用推荐参数时）与 workoutPlanStore；取消/失败不改任何 Store
+- [x] C-09 版本管理沿用 Phase 2C：已有计划时新版本默认下周一，历史保留
+- [x] C-10 测试：单测 +20（143）、`test:server` 34、`test:aiplan` 42
+
+### Phase 3B 验收结果（真实运行）
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| 类型 + lint | `npm run check` | 通过 |
+| 生产构建 | `npm run build` | 通过 |
+| 领域单测 | `npm run test:unit` | **143/143** |
+| Node API | `npm run test:server` | 34/34 |
+| AI 训练规划 | `npm run test:aiplan` | 42/42 |
+| 教练页 | `npm run test:coach` | 52/52 |
+| plan / checkin / profile / metrics / nutrition / backup / persistence | 对应脚本 | 18 / 40 / 14 / 15 / 18 / 19 / 8 |
+| Phase 1 回归 | `npm run test:ui` | 22/22 |
+| 路由/溢出/控制台 | `npm run test:smoke` | 0 问题 |
+| 无障碍 | `npm run test:a11y` | 无违规 |
 
 ---
 
@@ -361,3 +391,4 @@
 | 2026-11-25 | Phase 2C 完成：规则驱动训练计划引擎 + 计划版本管理 + 完成率真实分母 |
 | 2026-11-28 | Phase 3A 完成：教练页接入本地 Node API（DeepSeek），含错误/加载/重试与 Mock Provider 测试 |
 | 2026-11-28 | Phase 3A.2 完成：多轮会话记忆 + 五类数据逐项授权 + 发送前预览 |
+| 2026-11-29 | Phase 3B 完成：AI 训练建议 + 规则引擎生成 + 参数确认 + 保存前安全检查 |
